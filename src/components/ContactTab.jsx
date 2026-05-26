@@ -1,5 +1,5 @@
 import React, { useState, useContext, useRef, useEffect } from "react";
-import { Send, Terminal as TerminalIcon } from "lucide-react";
+import { Send, Terminal as TerminalIcon, Mail, Phone, Clock, ShieldCheck } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
 
 export default function ContactTab() {
@@ -25,12 +25,20 @@ export default function ContactTab() {
   const [inputVal, setInputVal] = useState("");
   const [isMatrixMode, setIsMatrixMode] = useState(false);
 
-  const terminalBottomRef = useRef(null);
+  const terminalBodyRef = useRef(null);
+  const isInitialMount = useRef(true);
 
   useEffect(() => {
-    // Scroll terminal to bottom when history changes
-    if (terminalBottomRef.current) {
-      terminalBottomRef.current.scrollIntoView({ behavior: "smooth" });
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+    // Scroll terminal body directly to the bottom when history changes (keeps outer window scroll completely stable!)
+    if (terminalBodyRef.current) {
+      terminalBodyRef.current.scrollTo({
+        top: terminalBodyRef.current.scrollHeight,
+        behavior: "smooth",
+      });
     }
   }, [terminalHistory]);
 
@@ -226,49 +234,63 @@ export default function ContactTab() {
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 animate-fade-in text-slate-700">
-      {/* 1. Classic Premium Contact Form */}
+    <div className={`grid grid-cols-1 xl:grid-cols-2 gap-8 animate-fade-in text-slate-700 ${
+      isSuccess ? "items-start" : "items-stretch"
+    }`}>
+      {/* 1. Cohesive Premium Contact Card */}
       <div
-        className="space-y-6 rounded-2xl p-6 shadow-sm flex flex-col justify-between transition-all duration-500"
+        className="rounded-2xl p-6 shadow-xl flex flex-col justify-between transition-all duration-500 backdrop-blur-md border border-slate-300/40"
         style={{
-          backgroundColor: darkMode ? "rgba(15, 23, 42, 0.45)" : "#e8dfd5",
-          borderWidth: "1px",
-          borderStyle: "solid",
-          borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+          backgroundColor: darkMode ? "rgba(15, 23, 42, 0.45)" : "rgba(232, 223, 213, 0.7)",
+          borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.5)",
+          boxShadow: darkMode 
+            ? `0 15px 35px -5px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.05), 0 0 15px -3px ${primaryColor}15`
+            : `0 15px 35px -5px rgba(0, 0, 0, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.6)`,
         }}
       >
-        <div className="space-y-3">
-          <h3 className="text-xl font-bold text-slate-800">Get in touch</h3>
-          <p className="text-xs text-slate-500 font-medium">
-            Have a question or want to work together? Feel free to drop a
-            message, or use the interactive DEV-OS terminal console to explore!
+        {/* Header Block */}
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <span 
+              className="w-2 h-4 rounded-sm block"
+              style={{ backgroundColor: primaryColor }}
+            />
+            <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100 font-sans tracking-tight">
+              Get in touch
+            </h3>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
+            Have a question, collaboration idea, or project to discuss? Feel free to transmit a secure message directly to my inbox!
           </p>
         </div>
 
         {isSuccess ? (
           <div
-            className="flex-grow flex flex-col items-center justify-center p-6 text-center rounded-xl border animate-pulse"
+            className="flex-grow flex flex-col items-center justify-center p-8 text-center rounded-xl border animate-pulse my-4"
             style={{
               borderColor: primaryColor,
-              backgroundColor: `${primaryColor}08`,
+              backgroundColor: darkMode ? "rgba(2, 6, 23, 0.3)" : `${primaryColor}08`,
             }}
           >
             <div
-              className="w-12 h-12 rounded-full flex items-center justify-center mb-4 text-white"
-              style={{ backgroundColor: primaryColor }}
+              className="w-14 h-14 rounded-full flex items-center justify-center mb-4 text-white shadow-lg animate-bounce"
+              style={{ 
+                backgroundColor: primaryColor,
+                boxShadow: `0 8px 20px -4px ${primaryColor}` 
+              }}
             >
               ✓
             </div>
-            <h4 className="text-base font-bold text-slate-800">
+            <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100">
               Message Transmitted!
             </h4>
-            <p className="text-xs text-slate-500 mt-2">
-              Thank you, Subham will get back to you shortly.
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed max-w-[280px]">
+              Thank you! Subham has received your message and will review it shortly.
             </p>
           </div>
         ) : (
-          <form onSubmit={handleFormSubmit} className="space-y-4 mt-4">
-            {/* Honeypot field (hidden from screen readers & users) to filter spambots */}
+          <form onSubmit={handleFormSubmit} className="flex-grow flex flex-col justify-between gap-4 mt-5">
+            {/* Honeypot field to filter spambots */}
             <div className="hidden" aria-hidden="true">
               <input
                 type="text"
@@ -279,115 +301,113 @@ export default function ContactTab() {
               />
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-500 uppercase">
-                Your Name
-              </label>
-              <input
-                type="text"
-                name="name"
-                required
-                value={formData.name}
-                onChange={handleFormChange}
-                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none transition-all duration-300 text-sm font-semibold"
-                style={{
-                  borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
-                  backgroundColor: darkMode
-                    ? "rgba(15, 23, 42, 0.7)"
-                    : "#dfd7cc",
-                  color: darkMode ? "#f8fafc" : "#334155",
-                }}
-                onFocus={(e) => (e.target.style.borderColor = primaryColor)}
-                onBlur={(e) => (e.target.style.borderColor = "")}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-500 uppercase">
-                Your Email
-              </label>
-              <input
-                type="email"
-                name="email"
-                required
-                value={formData.email}
-                onChange={handleFormChange}
-                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none transition-all duration-300 text-sm font-semibold"
-                style={{
-                  borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
-                  backgroundColor: darkMode
-                    ? "rgba(15, 23, 42, 0.7)"
-                    : "#dfd7cc",
-                  color: darkMode ? "#f8fafc" : "#334155",
-                }}
-                onFocus={(e) => (e.target.style.borderColor = primaryColor)}
-                onBlur={(e) => (e.target.style.borderColor = "")}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-500 uppercase">
-                Message
-              </label>
-              <textarea
-                name="message"
-                rows="4"
-                required
-                value={formData.message}
-                onChange={handleFormChange}
-                className="w-full px-4 py-2.5 rounded-lg border focus:outline-none transition-all duration-300 text-sm font-semibold resize-none"
-                style={{
-                  borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
-                  backgroundColor: darkMode
-                    ? "rgba(15, 23, 42, 0.7)"
-                    : "#dfd7cc",
-                  color: darkMode ? "#f8fafc" : "#334155",
-                }}
-                onFocus={(e) => (e.target.style.borderColor = primaryColor)}
-                onBlur={(e) => (e.target.style.borderColor = "")}
-              />
+            {/* Inputs Block */}
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
+                  Your Name
+                </label>
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  value={formData.name}
+                  onChange={handleFormChange}
+                  className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold shadow-inner focus:ring-1"
+                  style={{
+                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.8)",
+                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "rgba(223, 215, 204, 0.4)",
+                    color: darkMode ? "#f8fafc" : "#1e293b",
+                    "--tw-ring-color": primaryColor,
+                  }}
+                  onFocus={(e) => {
+                    e.target.style.borderColor = primaryColor;
+                    e.target.style.boxShadow = `0 0 10px -2px ${primaryColor}44`;
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = "";
+                    e.target.style.boxShadow = "";
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
+                  Your Email
+                </label>
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  value={formData.email}
+                  onChange={handleFormChange}
+                  className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold shadow-inner focus:ring-1"
+                  style={{
+                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.8)",
+                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "rgba(223, 215, 204, 0.4)",
+                    color: darkMode ? "#f8fafc" : "#1e293b",
+                    "--tw-ring-color": primaryColor,
+                  }}
+                  onFocus={(e) => {
+                    e.target.style.borderColor = primaryColor;
+                    e.target.style.boxShadow = `0 0 10px -2px ${primaryColor}44`;
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = "";
+                    e.target.style.boxShadow = "";
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
+                  Message
+                </label>
+                <textarea
+                  name="message"
+                  rows="3"
+                  required
+                  value={formData.message}
+                  onChange={handleFormChange}
+                  className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold resize-none shadow-inner focus:ring-1"
+                  style={{
+                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.8)",
+                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "rgba(223, 215, 204, 0.4)",
+                    color: darkMode ? "#f8fafc" : "#1e293b",
+                    "--tw-ring-color": primaryColor,
+                  }}
+                  onFocus={(e) => {
+                    e.target.style.borderColor = primaryColor;
+                    e.target.style.boxShadow = `0 0 10px -2px ${primaryColor}44`;
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = "";
+                    e.target.style.boxShadow = "";
+                  }}
+                />
+              </div>
             </div>
 
             {submitError && (
               <div
-                className="p-3.5 rounded-lg border text-xs font-semibold leading-relaxed animate-fade-in flex flex-col gap-1.5"
+                className="p-3 rounded-lg border text-[11px] font-semibold leading-relaxed animate-fade-in flex flex-col gap-1 shadow-sm"
                 style={{
                   borderColor: "#ef4444",
                   backgroundColor: "rgba(239, 68, 68, 0.08)",
-                  color: "#b91c1c",
+                  color: "#ef4444",
                 }}
               >
-                <div className="flex items-center gap-1.5 font-bold">
-                  <span className="text-sm">⚠️</span> Error Transmitting Message
+                <div className="flex items-center gap-1 font-bold">
+                  <span>⚠️</span> Error Transmitting Message
                 </div>
-                <p className="text-slate-600 font-medium">{submitError}</p>
-                {submitError.includes("key is missing") && (
-                  <div className="mt-1 text-[11px] text-slate-500 font-normal leading-normal border-t border-red-200/50 pt-1.5">
-                    To fix this, go to{" "}
-                    <a
-                      href="https://web3forms.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline font-bold hover:text-red-700"
-                    >
-                      web3forms.com
-                    </a>
-                    , request a free key, and paste it into your local{" "}
-                    <code className="bg-slate-200/50 px-1 py-0.5 rounded font-mono font-bold text-slate-700">
-                      .env
-                    </code>{" "}
-                    file under{" "}
-                    <code className="bg-slate-200/50 px-1 py-0.5 rounded font-mono font-bold text-slate-700">
-                      VITE_WEB3FORMS_ACCESS_KEY
-                    </code>
-                    .
-                  </div>
-                )}
+                <p className="text-slate-600 dark:text-slate-300 font-medium text-[10px]">{submitError}</p>
               </div>
             )}
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 rounded-lg text-white font-bold text-xs tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-md hover:shadow-lg"
+              className="w-full py-2.5 rounded-lg text-white font-bold text-xs tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-md hover:shadow-lg active:scale-[0.98]"
               style={{
                 backgroundColor: primaryColor,
                 boxShadow: `0 4px 15px -4px ${primaryColor}`,
@@ -397,30 +417,66 @@ export default function ContactTab() {
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
-                  <Send size={14} />
+                  <Send size={12} />
                   Transmit Message
                 </>
               )}
             </button>
           </form>
         )}
+
+        {/* Cohesive Metadata / Contact Channels Strip - Fills the bottom beautifully! */}
+        {!isSuccess && (
+          <div 
+            className="flex items-center justify-center gap-8 border-t mt-4 pt-3.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none"
+            style={{
+              borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.4)",
+            }}
+          >
+            <div className="flex items-center gap-1.5">
+              <Clock size={12} style={{ color: primaryColor }} />
+              <span>Response &lt; 2 hrs</span>
+            </div>
+            <div className="w-[1px] h-3 bg-slate-300 dark:bg-slate-800" />
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck size={12} style={{ color: primaryColor }} />
+              <span>Secure SMTP</span>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* 2. Interactive "DEV-OS" Terminal Simulator ("MUST TRY") */}
-      <div className="relative bg-slate-950 border border-slate-800 rounded-2xl p-4 shadow-2xl flex flex-col justify-between overflow-hidden h-[380px] xl:h-auto min-h-[380px]">
+      {/* 2. Cohesive Interactive "DEV-OS" Terminal Simulator */}
+      <div 
+        className="rounded-2xl p-5 shadow-2xl flex flex-col justify-between overflow-hidden h-[380px] xl:min-h-[535px] min-h-[380px] border relative transition-all duration-500 backdrop-blur-md"
+        style={{
+          backgroundColor: "rgba(3, 7, 18, 0.95)",
+          borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.5)",
+          boxShadow: darkMode 
+            ? `0 15px 35px -5px rgba(0, 0, 0, 0.65), 0 0 20px -5px ${primaryColor}10`
+            : "0 15px 35px -5px rgba(0, 0, 0, 0.3)",
+        }}
+      >
         {/* Terminal Header */}
-        <div className="flex justify-between items-center pb-3 border-b border-slate-900 font-mono text-xs select-none">
+        <div className="flex justify-between items-center pb-3 border-b border-slate-900 font-mono text-[10px] select-none">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-            <span className="w-2.5 h-2.5 rounded-full bg-yellow-500" />
-            <span className="w-2.5 h-2.5 rounded-full bg-green-500" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f56]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#ffbd2e]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#27c93f]" />
             <span className="ml-2 text-slate-500 font-bold flex items-center gap-1">
               <TerminalIcon size={12} />
               subham-dev-shell
             </span>
           </div>
-          <span className="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-500 font-bold uppercase tracking-wider">
-            MUST TRY
+          <span 
+            className="text-[9px] px-2 py-0.5 rounded font-extrabold tracking-wider border"
+            style={{ 
+              borderColor: `${primaryColor}33`, 
+              color: primaryColor,
+              backgroundColor: `${primaryColor}0d` 
+            }}
+          >
+            ACTIVE SHELL
           </span>
         </div>
 
@@ -445,7 +501,10 @@ export default function ContactTab() {
           </div>
         ) : (
           /* Normal Terminal History Logs */
-          <div className="flex-grow overflow-y-auto py-3 font-mono text-xs space-y-1.5 pr-1 select-text scrollbar-thin scrollbar-thumb-slate-800">
+          <div 
+            ref={terminalBodyRef}
+            className="flex-grow overflow-y-auto py-3.5 font-mono text-[11px] space-y-1.5 pr-1 select-text scrollbar-thin scrollbar-thumb-slate-800"
+          >
             {terminalHistory.map((item, idx) => (
               <div key={idx} className="leading-relaxed">
                 {item.type === "input" && (
@@ -470,7 +529,6 @@ export default function ContactTab() {
                 )}
               </div>
             ))}
-            <div ref={terminalBottomRef} />
           </div>
         )}
 
@@ -478,9 +536,9 @@ export default function ContactTab() {
         {!isMatrixMode && (
           <form
             onSubmit={handleTerminalSubmit}
-            className="flex items-center gap-1.5 border-t border-slate-900 pt-3 select-none"
+            className="flex items-center gap-1.5 border-t border-slate-900/60 pt-3 select-none"
           >
-            <span className="font-mono text-xs text-slate-500 font-bold font-sans">
+            <span className="font-mono text-[10px] text-slate-500 font-bold">
               subham-user@portfolio:~$
             </span>
             <input
