@@ -1,0 +1,180 @@
+import React, { useState, useContext, useEffect } from 'react';
+import { ThemeProvider, ThemeContext } from './context/ThemeContext';
+import Background from './components/Background';
+import Sidebar from './components/Sidebar';
+import { Sun, Moon } from 'lucide-react';
+
+// Tabs
+import AboutTab from './components/AboutTab';
+import ResumeTab from './components/ResumeTab';
+import WorksTab from './components/WorksTab';
+import ContactTab from './components/ContactTab';
+
+function MainLayout() {
+  const [activeTab, setActiveTab] = useState('about');
+  const [displayTab, setDisplayTab] = useState('about');
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const { primaryColor, darkMode, toggleDarkMode } = useContext(ThemeContext);
+
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [darkMode]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsLoaded(true);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleTabChange = (tabId) => {
+    if (tabId === activeTab || isTransitioning) return;
+    setActiveTab(tabId);
+    setIsTransitioning(true);
+    setTimeout(() => {
+      setDisplayTab(tabId);
+      setIsTransitioning(false);
+    }, 200);
+  };
+
+  const tabs = [
+    { id: 'about', label: 'ABOUT' },
+    { id: 'resume', label: 'RESUME' },
+    { id: 'works', label: 'WORKS' },
+    { id: 'contact', label: 'CONTACT (MUST TRY)' }
+  ];
+
+  const renderContent = () => {
+    switch (displayTab) {
+      case 'about':
+        return <AboutTab />;
+      case 'resume':
+        return <ResumeTab />;
+      case 'works':
+        return <WorksTab />;
+      case 'contact':
+        return <ContactTab />;
+      default:
+        return <AboutTab />;
+    }
+  };
+
+  return (
+    <div className="h-screen w-full flex items-center justify-center lg:overflow-hidden p-4 md:p-6 lg:p-8 relative font-sans">
+      
+      {/* Dynamic Background layer */}
+      <Background />
+
+      {/* Floating Theme Toggler */}
+      <button
+        onClick={toggleDarkMode}
+        className="fixed right-6 top-6 z-50 p-3 rounded-xl transition-all duration-300 hover:scale-110 shadow-lg cursor-pointer flex items-center justify-center border"
+        style={{
+          color: primaryColor,
+          borderColor: darkMode ? '#334155' : '#c5bbb0',
+          backgroundColor: darkMode ? '#1e293b' : '#e8dfd5',
+          boxShadow: darkMode ? '0 4px 20px -2px rgba(0,0,0,0.5)' : '0 4px 15px -3px rgba(0,0,0,0.1)',
+        }}
+        title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      >
+        <div className="transition-transform duration-500 hover:rotate-45">
+          {darkMode ? <Sun size={24} /> : <Moon size={24} />}
+        </div>
+      </button>
+
+      {/* Main Glassmorphic Portfolio Card Container */}
+      <main className={`w-full lg:max-w-7xl lg:h-[700px] rounded-2xl overflow-hidden flex flex-col border transform ${
+        isLoaded 
+          ? 'opacity-100 scale-100 translate-y-0 blur-none' 
+          : 'opacity-0 scale-[0.96] translate-y-8 blur-[4px]'
+      } ${
+        darkMode 
+          ? 'bg-slate-900/90 border-slate-800/80 shadow-[0_0_50px_-12px_rgba(0,0,0,0.8)]' 
+          : 'shadow-2xl'
+      }`}
+      style={{
+        transition: 'opacity 1000ms cubic-bezier(0.16, 1, 0.3, 1), transform 1000ms cubic-bezier(0.16, 1, 0.3, 1), filter 1000ms cubic-bezier(0.16, 1, 0.3, 1)',
+        ...(!darkMode ? { backgroundColor: '#e8dfd5', borderColor: '#c5bbb0' } : {})
+      }}>
+        
+        {/* Navigation Tabs Bar */}
+        <nav className={`grid grid-cols-2 md:grid-cols-4 border-b divide-x text-center font-bold text-[11px] md:text-xs tracking-wider select-none transition-colors duration-500 ${
+          darkMode 
+            ? 'bg-slate-900 border-slate-800 divide-slate-800' 
+            : 'divide-[#c5bbb0] border-[#c5bbb0]'
+        }`}
+        style={!darkMode ? { backgroundColor: '#ded7cc' } : {}}>
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => handleTabChange(tab.id)}
+                className={`py-4 md:py-5 uppercase transition-all duration-300 relative cursor-pointer outline-none ${
+                  darkMode ? 'hover:bg-slate-800/50' : 'hover:bg-[#c5bbb0]/30'
+                }`}
+                style={{
+                  color: isActive ? primaryColor : (darkMode ? '#94a3b8' : '#475569')
+                }}
+              >
+                {tab.label}
+                {isActive && (
+                  <div 
+                    className="absolute bottom-0 left-0 right-0 h-1 transition-all duration-500 animate-pulse"
+                    style={{ backgroundColor: primaryColor }}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Card Body (Two-Column Flex/Grid Layout) */}
+        <div className="flex flex-col lg:flex-row lg:h-[calc(700px-57px)] lg:overflow-hidden">
+          
+          {/* Left Column Sidebar */}
+          <div className={`p-4 md:p-6 lg:p-5 flex justify-center items-start lg:h-full transition-colors duration-500 ${
+            darkMode 
+              ? 'lg:border-r border-slate-800 bg-slate-950/20' 
+              : 'lg:border-r border-[#c5bbb0]'
+          }`}
+          style={!darkMode ? { backgroundColor: 'rgba(222,215,204,0.5)' } : {}}>
+            <Sidebar setActiveTab={handleTabChange} />
+          </div>
+
+          {/* Right Column Content Pane */}
+          <div className={`flex-grow p-6 md:p-8 lg:p-8 lg:h-full overflow-y-auto scroll-smooth scrollbar-thin transition-colors duration-500 ${
+            darkMode 
+              ? 'scrollbar-thumb-slate-800 text-slate-100 bg-slate-900/40' 
+              : 'scrollbar-thumb-[#d6cfc8] text-slate-700'
+          }`}
+          style={!darkMode ? { backgroundColor: 'transparent' } : {}}>
+            <div className={`transition-all duration-200 ease-in-out transform ${
+              isTransitioning 
+                ? 'opacity-0 scale-[0.98] translate-y-1' 
+                : 'opacity-100 scale-100 translate-y-0'
+            }`}>
+              {renderContent()}
+            </div>
+          </div>
+
+        </div>
+
+      </main>
+
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <MainLayout />
+    </ThemeProvider>
+  );
+}
