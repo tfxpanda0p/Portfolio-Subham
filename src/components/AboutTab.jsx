@@ -16,36 +16,31 @@ export default function AboutTab() {
           />
         </h2>
 
-        <div className="space-y-4 text-slate-600 leading-relaxed text-[15px]">
+        <div className="space-y-3 text-slate-600 leading-relaxed text-[15px]">
           <h3 className="text-lg font-bold text-slate-800">
             Hi, I am Subham Banerjee
           </h3>
 
           <p>
             Backend Developer specializing in MERN and PERN stack development
-            with hands-on experience in building scalable, secure, and
-            high-performance backend systems. Skilled in developing REST APIs
-            and GraphQL services using Node.js, Express.js, TypeScript, MongoDB,
-            and PostgreSQL.
+            with hands-on experience building scalable, secure, and
+            high-performance backend systems. Skilled in JavaScript, Node.js,
+            Express.js, TypeScript, REST APIs, GraphQL, MongoDB, and PostgreSQL.
           </p>
 
           <p>
-            Experienced in implementing Redis for caching and performance
-            optimization, along with Docker for containerization and streamlined
-            deployment workflows. Proficient in modern web technologies
-            including JavaScript, React.js, Tailwind CSS, MySQL, MongoDB, and
-            PostgreSQL, with strong knowledge of Git, GitHub, Postman, and VS
-            Code.
+            Strong understanding of microservices architecture, MVC design
+            patterns, API Gateway, Redis caching, rate limiting, load balancing,
+            and Docker-based containerization. Experienced with Git, GitHub,
+            Postman, and modern development workflows.
           </p>
 
           <p>
-            Self-taught, self-driven, and passionate about backend engineering,
-            system design, and building production-grade applications. Dedicated
-            to writing clean, maintainable code and continuously learning modern
-            technologies to create efficient and impactful software solutions.
-            Currently seeking an entry-level Backend Developer or Software
-            Development role where I can contribute, grow, and work on
-            challenging real-world projects.
+            Self-taught and passionate about backend engineering, system design,
+            and building production-grade applications with clean and
+            maintainable code. Seeking an entry-level Backend Developer or
+            Software Development role to contribute to impactful real-world
+            projects while continuously growing as a developer.
           </p>
         </div>
       </section>
@@ -60,7 +55,7 @@ export default function AboutTab() {
           />
         </h2>
 
-        <div className="space-y-4 text-slate-600 leading-relaxed text-[15px]">
+        <div className="space-y-3 text-slate-600 leading-relaxed text-[15px]">
           <p>
             I have a deep understanding of how JavaScript works. I strongly
             believe that having a solid understanding of core technologies

@@ -26,16 +26,16 @@ export const THEMES = {
     'javascript': {
         backgroundImage: js,
         smallLogo: jsSmall,
-        linearGradient: createLinearGradient('#F7E018', '#1a1a1a'),
-        primaryColor: '#F7E018',
+        linearGradient: createLinearGradient('#D4B216', '#1a1a1a'),
+        primaryColor: '#D4B216',
         color: '#1a1a1a'
     },
     'node': {
         backgroundImage: node,
         smallLogo: nodeSmall,
-        linearGradient: createLinearGradient('#80BD01', '#333333'),
+        linearGradient: createLinearGradient('#80BD01', '#1a1a1a'),
         primaryColor: '#80BD01',
-        color: '#333333'
+        color: '#a7f3d0'
     },
     'typescript': {
         backgroundImage: ts,

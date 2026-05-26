@@ -39,6 +39,14 @@ function MainLayout() {
     setTimeout(() => {
       setDisplayTab(tabId);
       setIsTransitioning(false);
+      
+      // Auto-scroll to tab content area on mobile/tablets
+      if (window.innerWidth < 1024) {
+        const element = document.getElementById("content-pane-anchor");
+        if (element) {
+          element.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
     }, 200);
   };
 
@@ -65,7 +73,7 @@ function MainLayout() {
   };
 
   return (
-    <div className="h-screen w-full flex items-center justify-center lg:overflow-hidden p-4 md:p-6 lg:p-8 relative font-sans">
+    <div className="min-h-screen lg:h-screen w-full flex items-start lg:items-center justify-center p-4 md:p-6 lg:p-8 relative font-sans overflow-y-auto lg:overflow-hidden">
       
       {/* Dynamic Background layer */}
       <Background />
@@ -88,7 +96,7 @@ function MainLayout() {
       </button>
 
       {/* Main Glassmorphic Portfolio Card Container */}
-      <main className={`w-full lg:max-w-7xl lg:h-[700px] rounded-2xl overflow-hidden flex flex-col border transform ${
+      <main className={`w-full lg:max-w-7xl lg:h-[700px] rounded-2xl overflow-hidden flex flex-col lg:flex-row border transform transition-all duration-[1000ms] ${
         isLoaded 
           ? 'opacity-100 scale-100 translate-y-0 blur-none' 
           : 'opacity-0 scale-[0.96] translate-y-8 blur-[4px]'
@@ -102,59 +110,59 @@ function MainLayout() {
         ...(!darkMode ? { backgroundColor: '#e8dfd5', borderColor: '#c5bbb0' } : {})
       }}>
         
-        {/* Navigation Tabs Bar */}
-        <nav className={`grid grid-cols-2 md:grid-cols-4 border-b divide-x text-center font-bold text-[11px] md:text-xs tracking-wider select-none transition-colors duration-500 ${
+        {/* Left Column (Sidebar) - occupying full height with a clean padding gap */}
+        <div className={`w-full lg:w-[390px] flex-shrink-0 flex flex-col lg:h-full p-4 lg:p-5 transition-colors duration-500 ${
           darkMode 
-            ? 'bg-slate-900 border-slate-800 divide-slate-800' 
-            : 'divide-[#c5bbb0] border-[#c5bbb0]'
+            ? 'bg-slate-950/20' 
+            : ''
         }`}
-        style={!darkMode ? { backgroundColor: '#ded7cc' } : {}}>
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => handleTabChange(tab.id)}
-                className={`py-4 md:py-5 uppercase transition-all duration-300 relative cursor-pointer outline-none ${
-                  darkMode ? 'hover:bg-slate-800/50' : 'hover:bg-[#c5bbb0]/30'
-                }`}
-                style={{
-                  color: isActive ? primaryColor : (darkMode ? '#94a3b8' : '#475569')
-                }}
-              >
-                {tab.label}
-                {isActive && (
-                  <div 
-                    className="absolute bottom-0 left-0 right-0 h-1 transition-all duration-500 animate-pulse"
-                    style={{ backgroundColor: primaryColor }}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        style={!darkMode ? { backgroundColor: 'rgba(222,215,204,0.35)' } : {}}>
+          <Sidebar setActiveTab={handleTabChange} />
+        </div>
 
-        {/* Card Body (Two-Column Flex/Grid Layout) */}
-        <div className="flex flex-col lg:flex-row lg:h-[calc(700px-57px)] lg:overflow-hidden">
+        {/* Right Column (Navbar + Content Area) */}
+        <div className="flex-grow flex flex-col lg:h-full overflow-hidden">
           
-          {/* Left Column Sidebar */}
-          <div className={`p-4 md:p-6 lg:p-5 flex justify-center items-start lg:h-full transition-colors duration-500 ${
+          {/* Navigation Tabs Bar inside Right Column */}
+          <nav className={`grid grid-cols-2 md:grid-cols-4 border-b divide-x text-center font-bold text-[11px] md:text-xs tracking-wider select-none transition-colors duration-500 ${
             darkMode 
-              ? 'lg:border-r border-slate-800 bg-slate-950/20' 
-              : 'lg:border-r border-[#c5bbb0]'
+              ? 'bg-slate-900 border-slate-800 divide-slate-800' 
+              : 'divide-[#c5bbb0] border-[#c5bbb0]'
           }`}
-          style={!darkMode ? { backgroundColor: 'rgba(222,215,204,0.5)' } : {}}>
-            <Sidebar setActiveTab={handleTabChange} />
-          </div>
+          style={!darkMode ? { backgroundColor: '#ded7cc' } : {}}>
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => handleTabChange(tab.id)}
+                  className={`py-4 md:py-5 uppercase transition-all duration-300 relative cursor-pointer outline-none ${
+                    darkMode ? 'hover:bg-slate-800/50' : 'hover:bg-[#c5bbb0]/30'
+                  }`}
+                  style={{
+                    color: isActive ? primaryColor : (darkMode ? '#94a3b8' : '#475569')
+                  }}
+                >
+                  {tab.label}
+                  {isActive && (
+                    <div 
+                      className="absolute bottom-0 left-0 right-0 h-1 transition-all duration-500 animate-pulse"
+                      style={{ backgroundColor: primaryColor }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
           {/* Right Column Content Pane */}
-          <div className={`flex-grow p-6 md:p-8 lg:p-8 lg:h-full overflow-y-auto scroll-smooth scrollbar-thin transition-colors duration-500 ${
+          <div className={`flex-grow pt-8 pb-6 px-6 md:pt-10 md:pb-8 md:px-8 lg:pt-12 lg:pb-8 lg:px-8 lg:h-[calc(700px-57px)] overflow-y-auto scroll-smooth scrollbar-thin transition-colors duration-500 ${
             darkMode 
               ? 'scrollbar-thumb-slate-800 text-slate-100 bg-slate-900/40' 
               : 'scrollbar-thumb-[#d6cfc8] text-slate-700'
           }`}
           style={!darkMode ? { backgroundColor: 'transparent' } : {}}>
-            <div className={`transition-all duration-200 ease-in-out transform ${
+            <div id="content-pane-anchor" className={`transition-all duration-200 ease-in-out transform ${
               isTransitioning 
                 ? 'opacity-0 scale-[0.98] translate-y-1' 
                 : 'opacity-100 scale-100 translate-y-0'

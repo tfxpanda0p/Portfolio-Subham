@@ -3,7 +3,7 @@ import { Send, Terminal as TerminalIcon } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
 
 export default function ContactTab() {
-  const { primaryColor } = useContext(ThemeContext);
+  const { primaryColor, darkMode } = useContext(ThemeContext);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -57,7 +57,9 @@ export default function ContactTab() {
 
     if (!accessKey || accessKey === "your_access_key_here") {
       setIsSubmitting(false);
-      setSubmitError("Web3Forms API access key is missing or not configured in your .env file.");
+      setSubmitError(
+        "Web3Forms API access key is missing or not configured in your .env file.",
+      );
       return;
     }
 
@@ -86,15 +88,18 @@ export default function ContactTab() {
         // Auto reset success message after 5 seconds
         setTimeout(() => setIsSuccess(false), 5000);
       } else {
-        setSubmitError(data.message || "Failed to deliver the message. Please try again.");
+        setSubmitError(
+          data.message || "Failed to deliver the message. Please try again.",
+        );
       }
     } catch (err) {
-      setSubmitError("Network error: Could not contact the email server. Please check your internet connection.");
+      setSubmitError(
+        "Network error: Could not contact the email server. Please check your internet connection.",
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
-
 
   // Run terminal commands
   const handleTerminalSubmit = (e) => {
@@ -140,11 +145,11 @@ export default function ContactTab() {
         addLines([
           { text: "Profile: Subham Banerjee", type: "system" },
           {
-            text: "Role: MERN/PERN stack Developer specializing in Backend Architectures.",
+            text: "Role: Backend Developer specializing in scalable MERN/PERN stack applications and microservices architectures.",
             type: "info",
           },
           {
-            text: "Core Philosophy: Solid foundation in raw web languages is the key to mastering any library/framework.",
+            text: "Currently exploring CI/CD pipelines, Docker, Kubernetes, and modern cloud-native deployment workflows.",
             type: "info",
           },
         ]);
@@ -160,7 +165,7 @@ export default function ContactTab() {
             text: "  Backend:  Node.js, TypeScript, Express, Core Java",
             type: "info",
           },
-          { text: "  Database: MongoDB, PostgreSQL, MySQL", type: "info" },
+          { text: "  Database: MongoDB, PostgreSQL", type: "info" },
           { text: "  DevOps:   Docker, Redis ", type: "info" },
         ]);
         break;
@@ -168,6 +173,7 @@ export default function ContactTab() {
         addLines([
           { text: "Contact Information:", type: "system" },
           { text: "  Email:    subham12work@gmail.com", type: "info" },
+          { text: "  Phone:    +91 6294171591", type: "info" },
           { text: "  GitHub:   https://github.com/tfxpanda0p", type: "info" },
           {
             text: "  LinkedIn: https://www.linkedin.com/in/subham-banerjee0p/",
@@ -223,12 +229,12 @@ export default function ContactTab() {
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 animate-fade-in text-slate-700">
       {/* 1. Classic Premium Contact Form */}
       <div
-        className="space-y-6 rounded-2xl p-6 shadow-sm flex flex-col justify-between"
+        className="space-y-6 rounded-2xl p-6 shadow-sm flex flex-col justify-between transition-all duration-500"
         style={{
-          backgroundColor: "#e8dfd5",
+          backgroundColor: darkMode ? "rgba(15, 23, 42, 0.45)" : "#e8dfd5",
           borderWidth: "1px",
           borderStyle: "solid",
-          borderColor: "#c5bbb0",
+          borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
         }}
       >
         <div className="space-y-3">
@@ -284,7 +290,13 @@ export default function ContactTab() {
                 value={formData.name}
                 onChange={handleFormChange}
                 className="w-full px-4 py-2.5 rounded-lg border focus:outline-none transition-all duration-300 text-sm font-semibold"
-                style={{ borderColor: "#c5bbb0", backgroundColor: "#dfd7cc" }}
+                style={{
+                  borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+                  backgroundColor: darkMode
+                    ? "rgba(15, 23, 42, 0.7)"
+                    : "#dfd7cc",
+                  color: darkMode ? "#f8fafc" : "#334155",
+                }}
                 onFocus={(e) => (e.target.style.borderColor = primaryColor)}
                 onBlur={(e) => (e.target.style.borderColor = "")}
               />
@@ -300,7 +312,13 @@ export default function ContactTab() {
                 value={formData.email}
                 onChange={handleFormChange}
                 className="w-full px-4 py-2.5 rounded-lg border focus:outline-none transition-all duration-300 text-sm font-semibold"
-                style={{ borderColor: "#c5bbb0", backgroundColor: "#dfd7cc" }}
+                style={{
+                  borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+                  backgroundColor: darkMode
+                    ? "rgba(15, 23, 42, 0.7)"
+                    : "#dfd7cc",
+                  color: darkMode ? "#f8fafc" : "#334155",
+                }}
                 onFocus={(e) => (e.target.style.borderColor = primaryColor)}
                 onBlur={(e) => (e.target.style.borderColor = "")}
               />
@@ -316,30 +334,51 @@ export default function ContactTab() {
                 value={formData.message}
                 onChange={handleFormChange}
                 className="w-full px-4 py-2.5 rounded-lg border focus:outline-none transition-all duration-300 text-sm font-semibold resize-none"
-                style={{ borderColor: "#c5bbb0", backgroundColor: "#dfd7cc" }}
+                style={{
+                  borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+                  backgroundColor: darkMode
+                    ? "rgba(15, 23, 42, 0.7)"
+                    : "#dfd7cc",
+                  color: darkMode ? "#f8fafc" : "#334155",
+                }}
                 onFocus={(e) => (e.target.style.borderColor = primaryColor)}
                 onBlur={(e) => (e.target.style.borderColor = "")}
               />
             </div>
 
             {submitError && (
-              <div 
+              <div
                 className="p-3.5 rounded-lg border text-xs font-semibold leading-relaxed animate-fade-in flex flex-col gap-1.5"
                 style={{
                   borderColor: "#ef4444",
                   backgroundColor: "rgba(239, 68, 68, 0.08)",
-                  color: "#b91c1c"
+                  color: "#b91c1c",
                 }}
               >
                 <div className="flex items-center gap-1.5 font-bold">
                   <span className="text-sm">⚠️</span> Error Transmitting Message
                 </div>
-                <p className="text-slate-600 font-medium">
-                  {submitError}
-                </p>
+                <p className="text-slate-600 font-medium">{submitError}</p>
                 {submitError.includes("key is missing") && (
                   <div className="mt-1 text-[11px] text-slate-500 font-normal leading-normal border-t border-red-200/50 pt-1.5">
-                    To fix this, go to <a href="https://web3forms.com" target="_blank" rel="noopener noreferrer" className="underline font-bold hover:text-red-700">web3forms.com</a>, request a free key, and paste it into your local <code className="bg-slate-200/50 px-1 py-0.5 rounded font-mono font-bold text-slate-700">.env</code> file under <code className="bg-slate-200/50 px-1 py-0.5 rounded font-mono font-bold text-slate-700">VITE_WEB3FORMS_ACCESS_KEY</code>.
+                    To fix this, go to{" "}
+                    <a
+                      href="https://web3forms.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline font-bold hover:text-red-700"
+                    >
+                      web3forms.com
+                    </a>
+                    , request a free key, and paste it into your local{" "}
+                    <code className="bg-slate-200/50 px-1 py-0.5 rounded font-mono font-bold text-slate-700">
+                      .env
+                    </code>{" "}
+                    file under{" "}
+                    <code className="bg-slate-200/50 px-1 py-0.5 rounded font-mono font-bold text-slate-700">
+                      VITE_WEB3FORMS_ACCESS_KEY
+                    </code>
+                    .
                   </div>
                 )}
               </div>
