@@ -1,6 +1,7 @@
 import React, { useContext, useState, useEffect } from "react";
 import { MapPin, Eye, Heart } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
+import DownloadCvModal from "./DownloadCvModal";
 
 const GitHub = ({ size = 20, ...props }) => (
   <svg
@@ -220,6 +221,7 @@ export default function Sidebar({ setActiveTab }) {
   });
 
   const [hasLiked, setHasLiked] = useState(false);
+  const [showCvModal, setShowCvModal] = useState(false);
 
   useEffect(() => {
     const fetchGlobalStats = async () => {
@@ -263,14 +265,6 @@ export default function Sidebar({ setActiveTab }) {
       fetch(`${API_BASE}/likes/up`).catch(() => {});
     }
   };
-
-  // Resolve the resume PDF dynamically so it never gets hardcoded
-  const resumeFiles = import.meta.glob("../assets/resume/*.pdf", {
-    eager: true,
-    query: "?url",
-    import: "default",
-  });
-  const resumePath = Object.values(resumeFiles)[0] || "";
 
   // Typewriter cycling titles
   const titles = [
@@ -447,7 +441,7 @@ export default function Sidebar({ setActiveTab }) {
               key={i}
               href={link}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="text-slate-400 p-2.5 rounded-lg border transition-all duration-300 hover:text-slate-800 dark:hover:text-slate-100 hover:-translate-y-1 flex items-center justify-center"
               style={{
                 backgroundColor: darkMode ? "#0f172a" : "#dfd7cc",
@@ -587,11 +581,10 @@ export default function Sidebar({ setActiveTab }) {
           borderTopColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
         }}
       >
-        <a
-          href="https://drive.google.com/file/d/1KgynGUdk7buu0WkL68Ky3gRILWLFZDBS/view?usp=drive_link"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="py-4 text-center text-xs font-bold tracking-wider text-slate-600 hover:text-slate-800 transition-colors uppercase flex items-center justify-center"
+        <button
+          type="button"
+          onClick={() => setShowCvModal(true)}
+          className="py-4 text-center text-xs font-bold tracking-wider text-slate-600 hover:text-slate-800 transition-colors uppercase flex items-center justify-center cursor-pointer"
           style={{
             borderRightWidth: "1px",
             borderRightStyle: "solid",
@@ -605,7 +598,7 @@ export default function Sidebar({ setActiveTab }) {
           }
         >
           Download CV
-        </a>
+        </button>
         <button
           onClick={() => setActiveTab("contact")}
           className="py-4 text-center text-xs font-bold tracking-wider text-slate-600 hover:text-slate-800 transition-colors uppercase cursor-pointer flex items-center justify-center"
@@ -619,6 +612,11 @@ export default function Sidebar({ setActiveTab }) {
           Contact Me
         </button>
       </div>
+
+      <DownloadCvModal
+        isOpen={showCvModal}
+        onClose={() => setShowCvModal(false)}
+      />
     </div>
   );
 }

@@ -2,6 +2,54 @@ import React, { useState, useContext, useRef, useEffect } from "react";
 import { Send, Terminal as TerminalIcon, Mail, Phone, Clock, ShieldCheck } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
 
+// Client-side rate limiting config (defense-in-depth alongside Web3Forms server checks)
+const RATE_LIMIT_KEY = "portfolio_contact_rate_limit_v1";
+const MAX_SUBMISSIONS_PER_WINDOW = 3;
+const RATE_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+const COOLDOWN_MS = 60 * 30 * 1000; // 60 seconds between submissions
+const MAX_TERMINAL_HISTORY = 100;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const readSubmissionTimestamps = () => {
+  try {
+    const raw = localStorage.getItem(RATE_LIMIT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    return parsed.filter(
+      (ts) => typeof ts === "number" && Number.isFinite(ts) && now - ts < RATE_WINDOW_MS
+    );
+  } catch {
+    return [];
+  }
+};
+
+const writeSubmissionTimestamps = (timestamps) => {
+  try {
+    localStorage.setItem(RATE_LIMIT_KEY, JSON.stringify(timestamps));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+};
+
+const getRemainingWaitSeconds = () => {
+  const timestamps = readSubmissionTimestamps();
+  if (timestamps.length === 0) return 0;
+  const now = Date.now();
+  const last = Math.max(...timestamps);
+  const cooldownRemaining = Math.max(0, COOLDOWN_MS - (now - last));
+  if (timestamps.length >= MAX_SUBMISSIONS_PER_WINDOW) {
+    const oldest = Math.min(...timestamps);
+    const windowRemaining = Math.max(0, RATE_WINDOW_MS - (now - oldest));
+    return Math.ceil(Math.max(cooldownRemaining, windowRemaining) / 1000);
+  }
+  return Math.ceil(cooldownRemaining / 1000);
+};
+
+const stripControlChars = (value) =>
+  value.replace(/[\u0000-\u001F\u007F]+/g, " ").trim();
+
 export default function ContactTab() {
   const { primaryColor, darkMode } = useContext(ThemeContext);
 
@@ -15,6 +63,16 @@ export default function ContactTab() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(() => getRemainingWaitSeconds());
+
+  // Live countdown timer for client-side rate limit
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = setInterval(() => {
+      setCooldownSeconds(getRemainingWaitSeconds());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownSeconds]);
 
   // Terminal states
   const [terminalHistory, setTerminalHistory] = useState([
@@ -48,13 +106,44 @@ export default function ContactTab() {
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.message) return;
+    if (isSubmitting) return;
 
     // Spambot honeypot filter
     if (formData.botcheck) {
       // Fail silently to the bot
       setIsSuccess(true);
       setFormData({ name: "", email: "", message: "", botcheck: "" });
+      return;
+    }
+
+    // Rate limit check (per-device cooldown + hourly sliding window)
+    const waitSec = getRemainingWaitSeconds();
+    if (waitSec > 0) {
+      setCooldownSeconds(waitSec);
+      const mins = Math.ceil(waitSec / 60);
+      setSubmitError(
+        waitSec >= 60
+          ? `Rate limit reached. Please wait about ${mins} minute${mins === 1 ? "" : "s"} before sending another message.`
+          : `Please wait ${waitSec}s before sending another message.`
+      );
+      return;
+    }
+
+    // Validate and sanitize user inputs
+    const cleanName = stripControlChars(formData.name);
+    const cleanEmail = stripControlChars(formData.email).toLowerCase();
+    const cleanMessage = formData.message.replace(/\u0000/g, "").trim();
+
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      setSubmitError("Please enter a valid name (2–100 characters).");
+      return;
+    }
+    if (!EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 254) {
+      setSubmitError("Please enter a valid email address.");
+      return;
+    }
+    if (cleanMessage.length < 10 || cleanMessage.length > 2000) {
+      setSubmitError("Message must be between 10 and 2000 characters.");
       return;
     }
 
@@ -66,10 +155,13 @@ export default function ContactTab() {
     if (!accessKey || accessKey === "your_access_key_here") {
       setIsSubmitting(false);
       setSubmitError(
-        "Web3Forms API access key is missing or not configured in your .env file.",
+        "The contact service is currently unavailable. Please try again later.",
       );
       return;
     }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     try {
       const response = await fetch("https://api.web3forms.com/submit", {
@@ -78,19 +170,23 @@ export default function ContactTab() {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
+        signal: controller.signal,
         body: JSON.stringify({
           access_key: accessKey,
-          name: formData.name,
-          email: formData.email,
-          message: formData.message,
-          subject: `Portfolio Message from ${formData.name}`,
+          name: cleanName,
+          email: cleanEmail,
+          message: cleanMessage,
+          subject: `Portfolio Message from ${cleanName}`,
           from_name: "Subham Banerjee Portfolio",
         }),
       });
 
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.success) {
+        const updatedTimestamps = [...readSubmissionTimestamps(), Date.now()];
+        writeSubmissionTimestamps(updatedTimestamps);
+        setCooldownSeconds(getRemainingWaitSeconds());
         setIsSuccess(true);
         setFormData({ name: "", email: "", message: "", botcheck: "" });
         // Auto reset success message after 5 seconds
@@ -101,10 +197,15 @@ export default function ContactTab() {
         );
       }
     } catch (err) {
-      setSubmitError(
-        "Network error: Could not contact the email server. Please check your internet connection.",
-      );
+      if (err.name === "AbortError") {
+        setSubmitError("Request timed out. Please check your connection and try again.");
+      } else {
+        setSubmitError(
+          "Network error: Could not contact the email server. Please check your internet connection.",
+        );
+      }
     } finally {
+      clearTimeout(timeoutId);
       setIsSubmitting(false);
     }
   };
@@ -112,17 +213,18 @@ export default function ContactTab() {
   // Run terminal commands
   const handleTerminalSubmit = (e) => {
     e.preventDefault();
-    const cmd = inputVal.trim().toLowerCase();
+    const safeInput = inputVal.slice(0, 120);
+    const cmd = safeInput.trim().toLowerCase();
     if (!cmd) return;
 
     const newHistory = [
       ...terminalHistory,
-      { text: `subham-user@portfolio:~$ ${inputVal}`, type: "input" },
+      { text: `subham-user@portfolio:~$ ${safeInput}`, type: "input" },
     ];
     setInputVal("");
 
     const addLines = (lines) => {
-      setTerminalHistory([...newHistory, ...lines]);
+      setTerminalHistory([...newHistory, ...lines].slice(-MAX_TERMINAL_HISTORY));
     };
 
     switch (cmd) {
@@ -181,7 +283,6 @@ export default function ContactTab() {
         addLines([
           { text: "Contact Information:", type: "system" },
           { text: "  Email:    subham12work@gmail.com", type: "info" },
-          { text: "  Phone:    +91 6294171591", type: "info" },
           { text: "  GitHub:   https://github.com/tfxpanda0p", type: "info" },
           {
             text: "  LinkedIn: https://www.linkedin.com/in/subham-banerjee0p/",
@@ -311,6 +412,8 @@ export default function ContactTab() {
                   type="text"
                   name="name"
                   required
+                  maxLength={100}
+                  autoComplete="name"
                   value={formData.name}
                   onChange={handleFormChange}
                   className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold shadow-inner focus:ring-1"
@@ -339,6 +442,8 @@ export default function ContactTab() {
                   type="email"
                   name="email"
                   required
+                  maxLength={254}
+                  autoComplete="email"
                   value={formData.email}
                   onChange={handleFormChange}
                   className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold shadow-inner focus:ring-1"
@@ -367,6 +472,7 @@ export default function ContactTab() {
                   name="message"
                   rows="3"
                   required
+                  maxLength={2000}
                   value={formData.message}
                   onChange={handleFormChange}
                   className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold resize-none shadow-inner focus:ring-1"
@@ -406,8 +512,8 @@ export default function ContactTab() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2.5 rounded-lg text-white font-bold text-xs tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-md hover:shadow-lg active:scale-[0.98]"
+              disabled={isSubmitting || cooldownSeconds > 0}
+              className="w-full py-2.5 rounded-lg text-white font-bold text-xs tracking-wider uppercase transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
                 backgroundColor: primaryColor,
                 boxShadow: `0 4px 15px -4px ${primaryColor}`,
@@ -415,6 +521,13 @@ export default function ContactTab() {
             >
               {isSubmitting ? (
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : cooldownSeconds > 0 ? (
+                <>
+                  <Clock size={12} />
+                  {cooldownSeconds >= 60
+                    ? `Rate Limited (${Math.ceil(cooldownSeconds / 60)}m)`
+                    : `Wait ${cooldownSeconds}s`}
+                </>
               ) : (
                 <>
                   <Send size={12} />
@@ -543,6 +656,7 @@ export default function ContactTab() {
             </span>
             <input
               type="text"
+              maxLength={120}
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
               placeholder="type commands..."

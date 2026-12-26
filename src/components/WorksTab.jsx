@@ -147,7 +147,7 @@ export default function WorksTab() {
                   <a
                     href={project.github}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors p-1.5 rounded-md border border-transparent"
                     style={{}}
                     onMouseEnter={(e) => {

@@ -1,19 +1,12 @@
 import React, { useContext, useState, useEffect } from "react";
-import { GraduationCap, FileText, Eye, EyeOff } from "lucide-react";
+import { GraduationCap, FileText, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
+import resumePreview from "../assets/resume/resume-preview.png";
 
 export default function ResumeTab() {
   const { primaryColor } = useContext(ThemeContext);
   const [animateProgress, setAnimateProgress] = useState(false);
   const [showPdf, setShowPdf] = useState(false);
-
-  // Resolve the resume PDF dynamically so it never gets hardcoded
-  const resumeFiles = import.meta.glob("../assets/resume/*.pdf", {
-    eager: true,
-    query: "?url",
-    import: "default",
-  });
-  const resumePath = Object.values(resumeFiles)[0] || "";
 
   useEffect(() => {
     // Trigger progress bar loading animation after mount
@@ -47,9 +40,9 @@ export default function ResumeTab() {
               <FileText size={18} style={{ color: primaryColor }} />
               Resume / CV
             </h3>
-            <p className="text-[11px] text-slate-500 font-semibold mt-0.5">
-              Click below to view or toggle the verified PDF document directly
-              inline!
+            <p className="text-[11px] text-slate-500 font-semibold mt-0.5 flex items-center gap-1">
+              <ShieldCheck size={12} style={{ color: primaryColor }} />
+              Preview mode with contact details permanently blurred for privacy.
             </p>
           </div>
 
@@ -64,24 +57,26 @@ export default function ResumeTab() {
             {showPdf ? (
               <>
                 <EyeOff size={14} />
-                Hide Resume PDF
+                Hide Resume
               </>
             ) : (
               <>
                 <Eye size={14} />
-                Show Resume PDF
+                Show Resume
               </>
             )}
           </button>
         </div>
 
-        {/* Inline PDF Iframe Viewer */}
+        {/* Redacted Resume Preview Image */}
         {showPdf && (
-          <div className="relative border border-slate-200/80 rounded-xl overflow-hidden shadow-inner bg-slate-900 animate-fade-in h-[480px]">
-            <iframe
-              src={resumePath || "/Resume.pdf"}
-              title="Subham Banerjee Resume"
-              className="w-full h-full border-none"
+          <div className="relative border border-slate-200/80 rounded-xl overflow-y-auto shadow-inner bg-slate-900 animate-fade-in h-[480px] p-2 sm:p-3">
+            <img
+              src={resumePreview}
+              alt="Subham Banerjee Resume (contact details blurred for privacy)"
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              className="w-full h-auto rounded-lg shadow-md select-none bg-white"
             />
           </div>
         )}
