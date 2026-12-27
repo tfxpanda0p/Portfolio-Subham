@@ -150,21 +150,11 @@ export default function ContactTab() {
     setIsSubmitting(true);
     setSubmitError(null);
 
-    const accessKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY;
-
-    if (!accessKey || accessKey === "your_access_key_here") {
-      setIsSubmitting(false);
-      setSubmitError(
-        "The contact service is currently unavailable. Please try again later.",
-      );
-      return;
-    }
-
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     try {
-      const response = await fetch("https://api.web3forms.com/submit", {
+      const response = await fetch("/api/contact", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -172,16 +162,14 @@ export default function ContactTab() {
         },
         signal: controller.signal,
         body: JSON.stringify({
-          access_key: accessKey,
           name: cleanName,
           email: cleanEmail,
           message: cleanMessage,
-          subject: `Portfolio Message from ${cleanName}`,
-          from_name: "Subham Banerjee Portfolio",
+          botcheck: formData.botcheck,
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok && data.success) {
         const updatedTimestamps = [...readSubmissionTimestamps(), Date.now()];
@@ -256,6 +244,10 @@ export default function ContactTab() {
           { text: "Profile: Subham Banerjee", type: "system" },
           {
             text: "Role: Backend Developer specializing in scalable MERN/PERN stack applications and microservices architectures.",
+            type: "info",
+          },
+          {
+            text: "Education: Pursuing MCA (2026-2028) at Narula Institute of Technology | BCA (2022-2025) from Raiganj University.",
             type: "info",
           },
           {
@@ -340,10 +332,10 @@ export default function ContactTab() {
     }`}>
       {/* 1. Cohesive Premium Contact Card */}
       <div
-        className="rounded-2xl p-6 shadow-xl flex flex-col justify-between transition-all duration-500 backdrop-blur-md border border-slate-300/40"
+        className="rounded-2xl p-6 shadow-xl flex flex-col justify-between transition-colors duration-150 border border-slate-300/40"
         style={{
-          backgroundColor: darkMode ? "rgba(15, 23, 42, 0.45)" : "rgba(232, 223, 213, 0.7)",
-          borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.5)",
+          backgroundColor: darkMode ? "rgba(15, 23, 42, 0.45)" : "#f8fafc",
+          borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
           boxShadow: darkMode 
             ? `0 15px 35px -5px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.05), 0 0 15px -3px ${primaryColor}15`
             : `0 15px 35px -5px rgba(0, 0, 0, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.6)`,
@@ -418,8 +410,8 @@ export default function ContactTab() {
                   onChange={handleFormChange}
                   className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold shadow-inner focus:ring-1"
                   style={{
-                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.8)",
-                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "rgba(223, 215, 204, 0.4)",
+                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#cbd5e1",
+                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "#ffffff",
                     color: darkMode ? "#f8fafc" : "#1e293b",
                     "--tw-ring-color": primaryColor,
                   }}
@@ -428,7 +420,7 @@ export default function ContactTab() {
                     e.target.style.boxShadow = `0 0 10px -2px ${primaryColor}44`;
                   }}
                   onBlur={(e) => {
-                    e.target.style.borderColor = "";
+                    e.target.style.borderColor = darkMode ? "rgba(30, 41, 59, 0.8)" : "#cbd5e1";
                     e.target.style.boxShadow = "";
                   }}
                 />
@@ -448,8 +440,8 @@ export default function ContactTab() {
                   onChange={handleFormChange}
                   className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold shadow-inner focus:ring-1"
                   style={{
-                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.8)",
-                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "rgba(223, 215, 204, 0.4)",
+                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#cbd5e1",
+                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "#ffffff",
                     color: darkMode ? "#f8fafc" : "#1e293b",
                     "--tw-ring-color": primaryColor,
                   }}
@@ -458,7 +450,7 @@ export default function ContactTab() {
                     e.target.style.boxShadow = `0 0 10px -2px ${primaryColor}44`;
                   }}
                   onBlur={(e) => {
-                    e.target.style.borderColor = "";
+                    e.target.style.borderColor = darkMode ? "rgba(30, 41, 59, 0.8)" : "#cbd5e1";
                     e.target.style.boxShadow = "";
                   }}
                 />
@@ -477,8 +469,8 @@ export default function ContactTab() {
                   onChange={handleFormChange}
                   className="w-full px-4 py-2 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold resize-none shadow-inner focus:ring-1"
                   style={{
-                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.8)",
-                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "rgba(223, 215, 204, 0.4)",
+                    borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#cbd5e1",
+                    backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "#ffffff",
                     color: darkMode ? "#f8fafc" : "#1e293b",
                     "--tw-ring-color": primaryColor,
                   }}
@@ -487,7 +479,7 @@ export default function ContactTab() {
                     e.target.style.boxShadow = `0 0 10px -2px ${primaryColor}44`;
                   }}
                   onBlur={(e) => {
-                    e.target.style.borderColor = "";
+                    e.target.style.borderColor = darkMode ? "rgba(30, 41, 59, 0.8)" : "#cbd5e1";
                     e.target.style.boxShadow = "";
                   }}
                 />
@@ -543,7 +535,7 @@ export default function ContactTab() {
           <div 
             className="flex items-center justify-center gap-8 border-t mt-4 pt-3.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none"
             style={{
-              borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.4)",
+              borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
             }}
           >
             <div className="flex items-center gap-1.5">
@@ -561,10 +553,10 @@ export default function ContactTab() {
 
       {/* 2. Cohesive Interactive "DEV-OS" Terminal Simulator */}
       <div 
-        className="rounded-2xl p-5 shadow-2xl flex flex-col justify-between overflow-hidden h-[380px] xl:min-h-[535px] min-h-[380px] border relative transition-all duration-500 backdrop-blur-md"
+        className="rounded-2xl p-5 shadow-2xl flex flex-col justify-between overflow-hidden h-[380px] xl:min-h-[535px] min-h-[380px] border relative transition-colors duration-150"
         style={{
           backgroundColor: "rgba(3, 7, 18, 0.95)",
-          borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "rgba(197, 187, 176, 0.5)",
+          borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
           boxShadow: darkMode 
             ? `0 15px 35px -5px rgba(0, 0, 0, 0.65), 0 0 20px -5px ${primaryColor}10`
             : "0 15px 35px -5px rgba(0, 0, 0, 0.3)",

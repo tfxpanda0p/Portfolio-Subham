@@ -1,10 +1,7 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, Download, Phone, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
-
-const CV_URL =
-  "https://drive.google.com/file/d/1KgynGUdk7buu0WkL68Ky3gRILWLFZDBS/view?usp=drive_link";
 
 const RATE_LIMIT_KEY = "portfolio_cv_request_rate_limit_v1";
 const MAX_REQUESTS_PER_WINDOW = 5;
@@ -52,14 +49,20 @@ const normalizePhone = (value) => value.replace(/[\s\-().]/g, "").trim();
 
 const isValidPhone = (value) => /^\+?\d{7,15}$/.test(normalizePhone(value));
 
-export default function DownloadCvModal({ isOpen, onClose }) {
+export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
   const { primaryColor, darkMode } = useContext(ThemeContext);
   const [phone, setPhone] = useState("");
   const [botcheck, setBotcheck] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const [unlockedUrl, setUnlockedUrl] = useState("");
   const [error, setError] = useState(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -67,11 +70,11 @@ export default function DownloadCvModal({ isOpen, onClose }) {
     setCooldownSeconds(getRemainingWaitSeconds());
 
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current?.();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -110,12 +113,6 @@ export default function DownloadCvModal({ isOpen, onClose }) {
       return;
     }
 
-    const accessKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY;
-    if (!accessKey || accessKey === "your_access_key_here") {
-      setError("The download service is currently unavailable. Please try again later.");
-      return;
-    }
-
     setIsSubmitting(true);
     setError(null);
 
@@ -123,7 +120,7 @@ export default function DownloadCvModal({ isOpen, onClose }) {
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     try {
-      const response = await fetch("https://api.web3forms.com/submit", {
+      const response = await fetch("/api/cv-request", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -131,24 +128,22 @@ export default function DownloadCvModal({ isOpen, onClose }) {
         },
         signal: controller.signal,
         body: JSON.stringify({
-          access_key: accessKey,
-          name: "CV Download Request",
+          type: "contact",
           phone: cleanPhone,
-          message: `A visitor requested to download your CV. Contact number: ${cleanPhone}`,
-          subject: `CV Download Request (${cleanPhone})`,
-          from_name: "Subham Banerjee Portfolio",
+          botcheck,
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (response.ok && data.success) {
+      if (response.ok && data.success && data.cvUrl) {
         const updated = [...readTimestamps(), Date.now()];
         writeTimestamps(updated);
         setCooldownSeconds(getRemainingWaitSeconds());
+        setUnlockedUrl(data.cvUrl);
         setIsUnlocked(true);
         setPhone("");
-        window.open(CV_URL, "_blank", "noopener,noreferrer");
+        window.open(data.cvUrl, "_blank", "noopener,noreferrer");
       } else {
         setError(data.message || "Could not verify your request. Please try again.");
       }
@@ -175,8 +170,8 @@ export default function DownloadCvModal({ isOpen, onClose }) {
       <div
         className="w-full max-w-md rounded-2xl border p-6 shadow-2xl relative transition-colors duration-300"
         style={{
-          backgroundColor: darkMode ? "#0f172a" : "#e8dfd5",
-          borderColor: darkMode ? "#334155" : "#c5bbb0",
+          backgroundColor: darkMode ? "#0f172a" : "#ffffff",
+          borderColor: darkMode ? "#334155" : "#e2e8f0",
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -212,7 +207,7 @@ export default function DownloadCvModal({ isOpen, onClose }) {
               </p>
             </div>
             <a
-              href={CV_URL}
+              href={unlockedUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={onClose}
@@ -242,7 +237,8 @@ export default function DownloadCvModal({ isOpen, onClose }) {
                 </h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Please enter your contact number to unlock and download Subham&apos;s CV.
+                <span className="font-bold text-slate-700 dark:text-slate-200">Contact number required:</span>{" "}
+                enter your phone number to unlock and download Subham&apos;s CV.
               </p>
             </div>
 
@@ -281,8 +277,8 @@ export default function DownloadCvModal({ isOpen, onClose }) {
                 }}
                 className="w-full px-4 py-2.5 rounded-lg border focus:outline-none transition-all duration-300 text-xs font-semibold shadow-inner"
                 style={{
-                  borderColor: darkMode ? "rgba(51, 65, 85, 0.9)" : "rgba(197, 187, 176, 0.9)",
-                  backgroundColor: darkMode ? "rgba(2, 6, 23, 0.6)" : "rgba(223, 215, 204, 0.5)",
+                  borderColor: darkMode ? "rgba(51, 65, 85, 0.9)" : "#cbd5e1",
+                  backgroundColor: darkMode ? "rgba(2, 6, 23, 0.6)" : "#f8fafc",
                   color: darkMode ? "#f8fafc" : "#1e293b",
                 }}
                 onFocus={(e) => {
@@ -292,7 +288,7 @@ export default function DownloadCvModal({ isOpen, onClose }) {
                 onBlur={(e) => {
                   e.target.style.borderColor = darkMode
                     ? "rgba(51, 65, 85, 0.9)"
-                    : "rgba(197, 187, 176, 0.9)";
+                    : "#cbd5e1";
                   e.target.style.boxShadow = "";
                 }}
               />
@@ -338,6 +334,22 @@ export default function DownloadCvModal({ isOpen, onClose }) {
               <ShieldCheck size={12} style={{ color: primaryColor }} />
               <span>Your number is only sent to Subham for verification.</span>
             </div>
+
+            {onSwitchToEmail && (
+              <div className="text-center pt-2 border-t border-slate-200 dark:border-slate-800">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Not comfortable sharing your number?{" "}
+                </span>
+                <button
+                  type="button"
+                  onClick={onSwitchToEmail}
+                  className="text-[11px] font-bold hover:underline cursor-pointer"
+                  style={{ color: primaryColor }}
+                >
+                  Request CV via Email instead
+                </button>
+              </div>
+            )}
           </form>
         )}
       </div>

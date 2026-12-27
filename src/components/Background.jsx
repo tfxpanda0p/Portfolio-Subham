@@ -123,10 +123,11 @@ export default function Background() {
 
     const noise = createNoise();
     const isMobile = window.innerWidth < 768;
-    const particleCount = isMobile ? 55 : 150;
-    const noiseIntensity = isMobile ? 0.003 : 0.002;
-    const particleSize = isMobile ? { min: 1.2, max: 2.6 } : { min: 1.4, max: 3.0 };
-    const trailLength = isMobile ? 12 : 28;
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const particleCount = prefersReduced ? 0 : isMobile ? 22 : 48;
+    const noiseIntensity = isMobile ? 0.003 : 0.0022;
+    const particleSize = isMobile ? { min: 1.2, max: 2.2 } : { min: 1.4, max: 2.6 };
+    const trailLength = isMobile ? 8 : 14;
 
     const resizeCanvas = () => {
       canvas.width = window.innerWidth;
@@ -146,11 +147,23 @@ export default function Background() {
     }));
 
     let animationFrameId;
+    let lastHex = '';
+    let colorRgb = getRgbFromHex(primaryColorRef.current);
 
-    const animate = () => {
+    const animate = (timestamp) => {
+      if (document.hidden) {
+        animationFrameId = requestAnimationFrame(animate);
+        return;
+      }
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      const colorRgb = getRgbFromHex(primaryColorRef.current);
+      if (primaryColorRef.current !== lastHex) {
+        lastHex = primaryColorRef.current;
+        colorRgb = getRgbFromHex(lastHex);
+      }
+
+      const zTime = timestamp * 0.000045;
 
       for (const particle of particles) {
         particle.life += 1;
@@ -161,13 +174,13 @@ export default function Background() {
           particle.history = [];
         }
 
-        const opacity = Math.sin((particle.life / particle.maxLife) * Math.PI) * 0.25;
+        const opacity = Math.sin((particle.life / particle.maxLife) * Math.PI) * 0.28;
 
         // Use noise for particle movement direction
         const n = noise.simplex3(
           particle.x * noiseIntensity,
           particle.y * noiseIntensity,
-          Date.now() * 0.00005
+          zTime
         );
 
         const angle = n * Math.PI * 4;
@@ -218,7 +231,7 @@ export default function Background() {
       animationFrameId = requestAnimationFrame(animate);
     };
 
-    animate();
+    animationFrameId = requestAnimationFrame(animate);
 
     const handleResize = () => {
       resizeCanvas();
@@ -241,7 +254,7 @@ export default function Background() {
     >
       {/* Tech Grid Overlay */}
       <div 
-        className="absolute inset-0 opacity-[0.07] mix-blend-overlay pointer-events-none"
+        className="absolute inset-0 opacity-[0.06] pointer-events-none"
         style={{
           backgroundImage: `radial-gradient(var(--primary-color) 1px, transparent 1px)`,
           backgroundSize: '24px 24px'
@@ -258,44 +271,24 @@ export default function Background() {
         }}
       />
 
-      {/* Floating Glowing Blur Circles */}
+      {/* Lightweight Radial Glow Orbs (zero GPU filter blur cost!) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {/* Top-Left Bubble */}
-        <div 
-          className="absolute -top-20 -left-20 w-[450px] h-[450px] rounded-full blur-[100px] opacity-[0.25] animate-float"
-          style={{ 
-            backgroundColor: 'var(--primary-color)',
-            animationDuration: '14s',
-            transition: 'background-color 2000ms cubic-bezier(0.4, 0, 0.2, 1)'
+        <div
+          className="absolute -top-32 -left-32 w-[560px] h-[560px] rounded-full opacity-[0.26]"
+          style={{
+            background: 'radial-gradient(circle, var(--primary-color) 0%, transparent 70%)',
           }}
         />
-
-        {/* Center-Right Bubble */}
-        <div 
-          className="absolute top-[30%] -right-20 w-[380px] h-[380px] rounded-full blur-[90px] opacity-[0.18] animate-float-slow"
-          style={{ 
-            backgroundColor: 'var(--primary-color)',
-            animationDuration: '18s',
-            transition: 'background-color 2000ms cubic-bezier(0.4, 0, 0.2, 1)'
+        <div
+          className="absolute top-[25%] -right-32 w-[480px] h-[480px] rounded-full opacity-[0.2]"
+          style={{
+            background: 'radial-gradient(circle, var(--primary-color) 0%, transparent 70%)',
           }}
         />
-
-        {/* Bottom-Left Bubble */}
-        <div 
-          className="absolute bottom-[-100px] left-[15%] w-[420px] h-[420px] rounded-full blur-[120px] opacity-[0.22] animate-float"
-          style={{ 
-            backgroundColor: 'var(--primary-color)',
-            animationDuration: '16s',
-            transition: 'background-color 2000ms cubic-bezier(0.4, 0, 0.2, 1)'
-          }}
-        />
-
-        {/* Ambient Subtle Center Bubble */}
-        <div 
-          className="absolute top-[60%] left-[60%] w-[300px] h-[300px] rounded-full blur-[110px] opacity-[0.12] animate-pulse-glow"
-          style={{ 
-            backgroundColor: 'var(--primary-color)',
-            transition: 'background-color 2000ms cubic-bezier(0.4, 0, 0.2, 1)'
+        <div
+          className="absolute -bottom-36 left-[12%] w-[520px] h-[520px] rounded-full opacity-[0.22]"
+          style={{
+            background: 'radial-gradient(circle, var(--primary-color) 0%, transparent 70%)',
           }}
         />
       </div>
@@ -303,7 +296,7 @@ export default function Background() {
       {/* Fluid Particles Canvas */}
       <canvas 
         ref={canvasRef} 
-        className="absolute inset-0 w-full h-full pointer-events-none mix-blend-screen opacity-[0.6]" 
+        className="absolute inset-0 w-full h-full pointer-events-none opacity-[0.55]" 
       />
     </div>
   );

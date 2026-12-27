@@ -1,7 +1,6 @@
 import React, { useContext, useState, useEffect } from "react";
 import { MapPin, Eye, Heart } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
-import DownloadCvModal from "./DownloadCvModal";
 
 const GitHub = ({ size = 20, ...props }) => (
   <svg
@@ -141,64 +140,83 @@ const TransitionImage = ({ src, alt, className, style, ...props }) => {
 // Module-scoped promise to cache the first fetch across remounts (React StrictMode double-mount safe)
 let liveStatsPromise = null;
 
+const STATS_NAMESPACE = "subham_banerjee_portfolio_2026";
+const COUNTER_V2_WORKSPACE = import.meta.env.VITE_COUNTERAPI_WORKSPACE;
+const COUNTER_V2_KEY = import.meta.env.VITE_COUNTERAPI_KEY;
+const ABACUS_BASE = `https://abacus.jasoncameron.dev`;
+
+const readLocalStats = () => {
+  const savedViews = parseInt(localStorage.getItem("live_views") || "0", 10);
+  const savedLikes = parseInt(localStorage.getItem("live_likes") || "0", 10);
+  return {
+    views: Number.isFinite(savedViews) && savedViews >= 0 ? savedViews : 0,
+    likes: Number.isFinite(savedLikes) && savedLikes >= 0 ? savedLikes : 0,
+  };
+};
+
+const fetchCounterV2 = async (name, action = "") => {
+  const url = action
+    ? `https://api.counterapi.dev/v2/${COUNTER_V2_WORKSPACE}/${name}/${action}`
+    : `https://api.counterapi.dev/v2/${COUNTER_V2_WORKSPACE}/${name}`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${COUNTER_V2_KEY}` },
+  });
+  if (!res.ok) throw new Error(`CounterAPI v2 error: ${res.status}`);
+  const json = await res.json();
+  return json?.data?.up_count ?? json?.count ?? 0;
+};
+
+const fetchAbacus = async (name, action = "get") => {
+  const url =
+    action === "up"
+      ? `${ABACUS_BASE}/hit/${STATS_NAMESPACE}/${name}`
+      : action === "down"
+        ? `${ABACUS_BASE}/update/${STATS_NAMESPACE}/${name}?amount=-1`
+        : `${ABACUS_BASE}/get/${STATS_NAMESPACE}/${name}`;
+  const res = await fetch(url);
+  if (res.status === 404 && action === "get") return 0;
+  if (!res.ok) throw new Error(`Abacus error: ${res.status}`);
+  const json = await res.json();
+  return typeof json?.value === "number" ? json.value : 0;
+};
+
+const callStatsEndpoint = async (name, action = "get") => {
+  if (COUNTER_V2_WORKSPACE && COUNTER_V2_KEY) {
+    return fetchCounterV2(name, action === "get" ? "" : action);
+  }
+  return fetchAbacus(name, action);
+};
+
 const getGlobalStats = () => {
   if (liveStatsPromise) return liveStatsPromise;
 
   liveStatsPromise = (async () => {
-    const NAMESPACE = "subham_banerjee_portfolio_2026";
-    const API_BASE = `https://api.counterapi.dev/v1/${NAMESPACE}`;
+    const local = readLocalStats();
+    const alreadyViewed = sessionStorage.getItem("live_viewed") === "true";
 
     try {
-      // 1. Handle views
-      let globalViews = 0;
-      if (!sessionStorage.getItem("live_viewed")) {
-        // Increment views
-        sessionStorage.setItem("live_viewed", "true");
-        const res = await fetch(`${API_BASE}/views/up`);
-        if (res.ok) {
-          const json = await res.json();
-          globalViews = json.count || 1;
-        } else {
-          globalViews = 1;
-        }
-      } else {
-        // Just fetch views
-        const res = await fetch(`${API_BASE}/views/`);
-        if (res.ok) {
-          const json = await res.json();
-          globalViews = json.count || 0;
-        }
-      }
-
-      // 2. Handle likes
-      let globalLikes = 0;
-      const likesRes = await fetch(`${API_BASE}/likes/`);
-      if (likesRes.ok) {
-        const json = await likesRes.json();
-        globalLikes = json.count || 0;
-      }
-
-      return { views: globalViews, likes: globalLikes };
-    } catch (err) {
-      console.error("CounterAPI error, falling back to local:", err);
-      const storedViews = localStorage.getItem("live_views");
-      const storedLikes = localStorage.getItem("live_likes");
-      let currentViews = storedViews ? parseInt(storedViews, 10) : 0;
-      let currentLikes = storedLikes ? parseInt(storedLikes, 10) : 0;
-
-      if (!sessionStorage.getItem("live_viewed")) {
+      const globalViews = await callStatsEndpoint("views", alreadyViewed ? "get" : "up");
+      if (!alreadyViewed) sessionStorage.setItem("live_viewed", "true");
+      const globalLikes = await callStatsEndpoint("likes", "get");
+      return {
+        views: Math.max(globalViews, local.views, 1),
+        likes: Math.max(globalLikes, 0),
+      };
+    } catch {
+      let currentViews = local.views;
+      if (!alreadyViewed) {
         currentViews += 1;
         localStorage.setItem("live_views", currentViews.toString());
         sessionStorage.setItem("live_viewed", "true");
       }
-      return { views: currentViews, likes: currentLikes };
+      return { views: Math.max(currentViews, 1), likes: local.likes };
     }
   })();
 
   return liveStatsPromise;
 };
 
-export default function Sidebar({ setActiveTab }) {
+export default function Sidebar({ setActiveTab, onOpenDownloadCv, onOpenRequestCv }) {
   const {
     type,
     backgroundImage,
@@ -221,7 +239,6 @@ export default function Sidebar({ setActiveTab }) {
   });
 
   const [hasLiked, setHasLiked] = useState(false);
-  const [showCvModal, setShowCvModal] = useState(false);
 
   useEffect(() => {
     const fetchGlobalStats = async () => {
@@ -244,17 +261,14 @@ export default function Sidebar({ setActiveTab }) {
   }, []);
 
   const handleLikeClick = () => {
-    const NAMESPACE = "subham_banerjee_portfolio_2026";
-    const API_BASE = `https://api.counterapi.dev/v1/${NAMESPACE}`;
-
     if (hasLiked) {
-      const newLikes = likes > 0 ? likes - 1 : 0;
+      const newLikes = Math.max(0, likes - 1);
       setLikes(newLikes);
       setHasLiked(false);
       localStorage.setItem("live_likes", newLikes.toString());
       localStorage.setItem("live_has_liked", "false");
 
-      fetch(`${API_BASE}/likes/down`).catch(() => {});
+      callStatsEndpoint("likes", "down").catch(() => {});
     } else {
       const newLikes = likes + 1;
       setLikes(newLikes);
@@ -262,7 +276,7 @@ export default function Sidebar({ setActiveTab }) {
       localStorage.setItem("live_likes", newLikes.toString());
       localStorage.setItem("live_has_liked", "true");
 
-      fetch(`${API_BASE}/likes/up`).catch(() => {});
+      callStatsEndpoint("likes", "up").catch(() => {});
     }
   };
 
@@ -325,10 +339,10 @@ export default function Sidebar({ setActiveTab }) {
 
   return (
     <div 
-      className="w-full h-full rounded-2xl shadow-lg border overflow-hidden flex flex-col justify-between transition-all duration-500"
+      className="w-full h-full rounded-2xl shadow-lg border overflow-hidden flex flex-col justify-between transition-colors duration-150"
       style={{
-        backgroundColor: darkMode ? "rgba(15, 23, 42, 0.55)" : "#e8dfd5",
-        borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+        backgroundColor: darkMode ? "rgba(15, 23, 42, 0.55)" : "#ffffff",
+        borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
       }}
     >
       {/* 1. Angled Header Banner */}
@@ -357,12 +371,12 @@ export default function Sidebar({ setActiveTab }) {
           }}
         />
 
-        {/* Large Rotating Technology Logo */}
-        <div className="relative w-40 h-40 flex items-center justify-center rounded-full p-2 bg-slate-950/60 border border-slate-800 shadow-[0_0_25px_-5px_rgba(0,0,0,0.8)] z-10 transition-transform duration-500 hover:scale-105">
+        {/* Large Technology Logo */}
+        <div className="relative w-36 h-36 flex items-center justify-center rounded-full p-3 bg-slate-950/60 border border-slate-800 shadow-[0_0_25px_-5px_rgba(0,0,0,0.8)] z-10 transition-transform duration-500 hover:scale-105">
           <TransitionImage
             src={backgroundImage}
             alt={type}
-            className="w-32 h-32 object-contain animate-spin-slow transition-all duration-1000"
+            className="w-28 h-24 object-contain rounded-xl animate-float-soft transition-all duration-1000"
             style={{
               filter: type === 'postgresql'
                 ? `drop-shadow(0 0 16px ${primaryColor}) drop-shadow(0 0 8px #5c93c4)`
@@ -378,7 +392,7 @@ export default function Sidebar({ setActiveTab }) {
           className="w-16 h-16 rounded-full border-2 flex items-center justify-center p-1 shadow-md hover:scale-110"
           style={{
             borderColor: primaryColor,
-            backgroundColor: "#e8dfd5",
+            backgroundColor: "#ffffff",
             transition:
               "border-color 600ms cubic-bezier(0.4,0,0.2,1), transform 300ms",
           }}
@@ -396,6 +410,22 @@ export default function Sidebar({ setActiveTab }) {
         <h1 className="text-2xl font-bold text-slate-800 font-sans tracking-tight">
           Subham Banerjee
         </h1>
+
+        {/* Live Status Pill */}
+        <div
+          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide mt-1.5 border"
+          style={{
+            backgroundColor: darkMode ? "rgba(16, 185, 129, 0.12)" : "rgba(16, 185, 129, 0.1)",
+            borderColor: darkMode ? "rgba(16, 185, 129, 0.35)" : "rgba(16, 185, 129, 0.3)",
+            color: darkMode ? "#34d399" : "#059669",
+          }}
+        >
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+          </span>
+          Open to Work
+        </div>
 
         {/* Typist Title */}
         <div className="h-6 flex items-center mt-1">
@@ -429,7 +459,7 @@ export default function Sidebar({ setActiveTab }) {
             {
               Icon: LeetCode,
               link: "https://leetcode.com/u/tfxpanda0p/",
-              size: 32,
+              size: 24,
             },
             {
               Icon: Instagram,
@@ -442,11 +472,10 @@ export default function Sidebar({ setActiveTab }) {
               href={link}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-400 p-2.5 rounded-lg border transition-all duration-300 hover:text-slate-800 dark:hover:text-slate-100 hover:-translate-y-1 flex items-center justify-center"
+              className="text-slate-400 p-2.5 rounded-lg border transition-all duration-200 hover:-translate-y-1 flex items-center justify-center"
               style={{
-                backgroundColor: darkMode ? "#0f172a" : "#dfd7cc",
-                borderColor: darkMode ? "#1e293b" : "#c5bbb0",
-                "--hover-glow": primaryColor,
+                backgroundColor: darkMode ? "#0f172a" : "#f1f5f9",
+                borderColor: darkMode ? "#1e293b" : "#e2e8f0",
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.color = primaryColor;
@@ -455,8 +484,8 @@ export default function Sidebar({ setActiveTab }) {
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.color = "";
-                e.currentTarget.style.boxShadow = "";
-                e.currentTarget.style.borderColor = "";
+                e.currentTarget.style.boxShadow = "none";
+                e.currentTarget.style.borderColor = darkMode ? "#1e293b" : "#e2e8f0";
               }}
             >
               <Icon size={size} />
@@ -466,10 +495,10 @@ export default function Sidebar({ setActiveTab }) {
 
         {/* Location Badge */}
         <div
-          className="flex items-center justify-center rounded-full px-4 py-1.5 shadow-sm text-xs font-medium text-slate-600 mb-4 transition-all duration-500"
+          className="flex items-center justify-center rounded-full px-4 py-1.5 shadow-sm text-xs font-medium text-slate-600 mb-4 transition-colors duration-150"
           style={{
-            backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "#dfd7cc",
-            borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+            backgroundColor: darkMode ? "rgba(2, 6, 23, 0.5)" : "#f1f5f9",
+            borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
             borderWidth: "1px",
             borderStyle: "solid",
           }}
@@ -486,10 +515,10 @@ export default function Sidebar({ setActiveTab }) {
 
         {/* Stats Widget (Views & Likes) */}
         <div 
-          className="flex items-center justify-center gap-5 mb-5 px-5 py-2 rounded-xl shadow-inner select-none transition-all duration-500"
+          className="flex items-center justify-center gap-5 mb-5 px-5 py-2 rounded-xl shadow-inner select-none transition-colors duration-150"
           style={{
-            backgroundColor: darkMode ? "rgba(2, 6, 23, 0.3)" : "rgba(222, 215, 204, 0.4)",
-            borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+            backgroundColor: darkMode ? "rgba(2, 6, 23, 0.3)" : "#f8fafc",
+            borderColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
             borderWidth: "1px",
             borderStyle: "solid"
           }}
@@ -524,11 +553,11 @@ export default function Sidebar({ setActiveTab }) {
 
         {/* Skills Description & Interactive Grid */}
         <div
-          className="w-full pt-5 pb-6 transition-all duration-500"
+          className="w-full pt-5 pb-6 transition-colors duration-150"
           style={{
             borderTopWidth: "1px",
             borderTopStyle: "solid",
-            borderTopColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+            borderTopColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
           }}
         >
           <p className="text-xs font-bold text-slate-600 tracking-wide uppercase mb-3">
@@ -553,7 +582,7 @@ export default function Sidebar({ setActiveTab }) {
                   }}
                   className="px-3.5 py-1.5 rounded-lg border text-xs font-bold tracking-wide cursor-pointer select-none"
                   style={{
-                    borderColor: isSelected ? primaryColor : (darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0"),
+                    borderColor: isSelected ? primaryColor : (darkMode ? "rgba(30, 41, 59, 0.8)" : "#cbd5e1"),
                     color: isSelected ? "#ffffff" : (darkMode ? "#cbd5e1" : "#334155"),
                     backgroundColor: isSelected ? primaryColor : "transparent",
                     boxShadow: isSelected
@@ -574,36 +603,66 @@ export default function Sidebar({ setActiveTab }) {
 
       {/* 4. Footer CV & Contact Actions */}
       <div
-        className="grid grid-cols-2 transition-all duration-500"
+        className="grid grid-cols-3 transition-colors duration-150"
         style={{
           borderTopWidth: "1px",
           borderTopStyle: "solid",
-          borderTopColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+          borderTopColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
         }}
       >
         <button
           type="button"
-          onClick={() => setShowCvModal(true)}
-          className="py-4 text-center text-xs font-bold tracking-wider text-slate-600 hover:text-slate-800 transition-colors uppercase flex items-center justify-center cursor-pointer"
+          onClick={onOpenDownloadCv}
+          title="Download CV (Contact number required)"
+          className="group relative h-12 px-1 text-center text-[10px] sm:text-[11px] font-bold tracking-wider text-slate-600 hover:text-slate-800 transition-colors uppercase flex items-center justify-center leading-tight cursor-pointer overflow-hidden"
           style={{
             borderRightWidth: "1px",
             borderRightStyle: "solid",
-            borderRightColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#c5bbb0",
+            borderRightColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
           }}
           onMouseEnter={(e) =>
-            (e.currentTarget.style.backgroundColor = darkMode ? "rgba(30, 41, 59, 0.4)" : "#dfd7cc")
+            (e.currentTarget.style.backgroundColor = darkMode ? "rgba(30, 41, 59, 0.4)" : "#f1f5f9")
           }
           onMouseLeave={(e) =>
             (e.currentTarget.style.backgroundColor = "transparent")
           }
         >
-          Download CV
+          <span className="transition-transform duration-200 group-hover:-translate-y-1.5">
+            Download CV
+          </span>
+          <span className="absolute bottom-1 left-0 right-0 text-[8px] font-semibold tracking-normal normal-case opacity-0 translate-y-1 group-hover:opacity-75 group-hover:translate-y-0 transition-all duration-200 pointer-events-none">
+            via Contact
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenRequestCv}
+          title="Request CV via Mail (Email required)"
+          className="group relative h-12 px-1 text-center text-[10px] sm:text-[11px] font-bold tracking-wider text-slate-600 hover:text-slate-800 transition-colors uppercase flex items-center justify-center leading-tight cursor-pointer overflow-hidden"
+          style={{
+            borderRightWidth: "1px",
+            borderRightStyle: "solid",
+            borderRightColor: darkMode ? "rgba(30, 41, 59, 0.8)" : "#e2e8f0",
+          }}
+          onMouseEnter={(e) =>
+            (e.currentTarget.style.backgroundColor = darkMode ? "rgba(30, 41, 59, 0.4)" : "#f1f5f9")
+          }
+          onMouseLeave={(e) =>
+            (e.currentTarget.style.backgroundColor = "transparent")
+          }
+        >
+          <span className="transition-transform duration-200 group-hover:-translate-y-1.5">
+            Request CV
+          </span>
+          <span className="absolute bottom-1 left-0 right-0 text-[8px] font-semibold tracking-normal normal-case opacity-0 translate-y-1 group-hover:opacity-75 group-hover:translate-y-0 transition-all duration-200 pointer-events-none">
+            via Email
+          </span>
         </button>
         <button
           onClick={() => setActiveTab("contact")}
-          className="py-4 text-center text-xs font-bold tracking-wider text-slate-600 hover:text-slate-800 transition-colors uppercase cursor-pointer flex items-center justify-center"
+          className="h-12 px-1 text-center text-[10px] sm:text-[11px] font-bold tracking-wider text-slate-600 hover:text-slate-800 transition-colors uppercase cursor-pointer flex items-center justify-center"
           onMouseEnter={(e) =>
-            (e.currentTarget.style.backgroundColor = darkMode ? "rgba(30, 41, 59, 0.4)" : "#dfd7cc")
+            (e.currentTarget.style.backgroundColor = darkMode ? "rgba(30, 41, 59, 0.4)" : "#f1f5f9")
           }
           onMouseLeave={(e) =>
             (e.currentTarget.style.backgroundColor = "transparent")
@@ -612,11 +671,6 @@ export default function Sidebar({ setActiveTab }) {
           Contact Me
         </button>
       </div>
-
-      <DownloadCvModal
-        isOpen={showCvModal}
-        onClose={() => setShowCvModal(false)}
-      />
     </div>
   );
 }
