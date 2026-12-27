@@ -105,12 +105,16 @@ export default async function handler(req, res) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
 
+  const origin = req.headers.origin || (req.headers.host ? `https://${req.headers.host}` : undefined);
+
   try {
     const response = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        "User-Agent": "SubhamPortfolio/1.0 (+https://portfolio-subham-delta.vercel.app)",
+        ...(origin ? { Origin: origin, Referer: `${origin}/` } : {}),
       },
       signal: controller.signal,
       body: JSON.stringify({
@@ -124,19 +128,32 @@ export default async function handler(req, res) {
       }),
     });
 
-    const data = await response.json();
+    const rawText = await response.text();
+    let data = {};
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      return res.status(502).json({
+        success: false,
+        message: `Email provider returned an unexpected response (HTTP ${response.status}). Check your Web3Forms dashboard settings.`,
+      });
+    }
+
     if (response.ok && data.success) {
       return res.status(200).json({ success: true });
     }
     return res.status(502).json({
       success: false,
-      message: data.message || "Failed to deliver message.",
+      message: data.message || `Failed to deliver message (HTTP ${response.status}).`,
     });
   } catch (err) {
     if (err.name === "AbortError") {
       return res.status(504).json({ success: false, message: "Email service timed out." });
     }
-    return res.status(502).json({ success: false, message: "Could not reach email service." });
+    return res.status(502).json({
+      success: false,
+      message: "Could not reach email service. Please try again in a moment.",
+    });
   } finally {
     clearTimeout(timeoutId);
   }
