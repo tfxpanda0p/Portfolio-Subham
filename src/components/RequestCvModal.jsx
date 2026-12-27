@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { X, Mail, Send, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
+
+// Web3Forms official free built-in hCaptcha sitekey
+const HCAPTCHA_SITEKEY = "50b2fe65-b00b-4b9e-ad62-33163e081260";
 
 const RATE_LIMIT_KEY = "portfolio_cv_email_req_limit_v1";
 const MAX_REQUESTS_PER_WINDOW = 5;
@@ -58,6 +62,8 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [error, setError] = useState(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaRef = useRef(null);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -68,6 +74,7 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
     if (!isOpen) return;
     setError(null);
     setSubmittedEmail("");
+    setCaptchaToken("");
     setCooldownSeconds(getRemainingWaitSeconds());
 
     const handleKeyDown = (e) => {
@@ -105,6 +112,11 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
       return;
     }
 
+    if (!captchaToken) {
+      setError("Please complete the hCaptcha verification first.");
+      return;
+    }
+
     const waitSec = getRemainingWaitSeconds();
     if (waitSec > 0) {
       setCooldownSeconds(waitSec);
@@ -116,14 +128,59 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
       return;
     }
 
+    const accessKey = import.meta.env.WEB3FORMS_ACCESS_KEY;
+    if (!accessKey || accessKey === "your_access_key_here") {
+      setError("The request service is currently unavailable. Please try again later.");
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    const replySubject = "Subham Banerjee — Resume / CV";
+    const greeting = cleanNote ? `Hello (${cleanNote}),` : "Hello,";
+    const replyBody = [
+      greeting,
+      "",
+      "Thank you for your interest in my profile! As requested via my portfolio, please find my resume attached (or reply here if you need anything else).",
+      "",
+      "Quick Links:",
+      "- GitHub: https://github.com/tfxpanda0p",
+      "- LinkedIn: https://www.linkedin.com/in/subham-banerjee0p/",
+      "",
+      "Best regards,",
+      "Subham Banerjee",
+      "subham12work@gmail.com",
+    ].join("\n");
+
+    const oneTapGmailUrl =
+      `https://mail.google.com/mail/?view=cm&fs=1` +
+      `&to=${encodeURIComponent(cleanEmail)}` +
+      `&su=${encodeURIComponent(replySubject)}` +
+      `&body=${encodeURIComponent(replyBody)}`;
+
+    const formattedMessage = [
+      "A visitor requested your CV via email.",
+      `Requester Email: ${cleanEmail}`,
+      cleanNote ? `Name / Company: ${cleanNote}` : null,
+      "",
+      "--- 1-TAP SEND RESUME (Opens Gmail pre-filled) ---",
+      oneTapGmailUrl,
+      "",
+      "--- READY-TO-SEND EMAIL FORMAT ---",
+      `To: ${cleanEmail}`,
+      `Subject: ${replySubject}`,
+      "",
+      replyBody,
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
 
     try {
-      const response = await fetch("/api/cv-request", {
+      const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -131,10 +188,14 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
         },
         signal: controller.signal,
         body: JSON.stringify({
-          type: "email",
+          access_key: accessKey,
+          name: "CV Request (Email Verification)",
           email: cleanEmail,
-          note: cleanNote,
-          botcheck,
+          replyto: cleanEmail,
+          "h-captcha-response": captchaToken,
+          message: formattedMessage,
+          subject: `CV Request via Email (${cleanEmail})`,
+          from_name: "Subham Banerjee Portfolio",
         }),
       });
 
@@ -147,7 +208,11 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
         setSubmittedEmail(cleanEmail);
         setEmail("");
         setNote("");
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
       } else {
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
         setError(data.message || "Could not send your request. Please try again.");
       }
     } catch (err) {
@@ -351,6 +416,21 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
                   }}
                 />
               </div>
+            </div>
+
+            <div className="flex justify-center overflow-x-auto">
+              <HCaptcha
+                ref={captchaRef}
+                sitekey={HCAPTCHA_SITEKEY}
+                reCaptchaCompat={false}
+                theme={darkMode ? "dark" : "light"}
+                onVerify={(token) => {
+                  setCaptchaToken(token);
+                  if (error) setError(null);
+                }}
+                onExpire={() => setCaptchaToken("")}
+                onError={() => setCaptchaToken("")}
+              />
             </div>
 
             {error && (

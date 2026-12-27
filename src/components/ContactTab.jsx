@@ -1,6 +1,10 @@
 import React, { useState, useContext, useRef, useEffect } from "react";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { Send, Terminal as TerminalIcon, Mail, Phone, Clock, ShieldCheck } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
+
+// Web3Forms official free built-in hCaptcha sitekey
+const HCAPTCHA_SITEKEY = "50b2fe65-b00b-4b9e-ad62-33163e081260";
 
 // Client-side rate limiting config (defense-in-depth alongside Web3Forms server checks)
 const RATE_LIMIT_KEY = "portfolio_contact_rate_limit_v1";
@@ -64,6 +68,8 @@ export default function ContactTab() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(() => getRemainingWaitSeconds());
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaRef = useRef(null);
 
   // Live countdown timer for client-side rate limit
   useEffect(() => {
@@ -147,14 +153,28 @@ export default function ContactTab() {
       return;
     }
 
+    if (!captchaToken) {
+      setSubmitError("Please complete the hCaptcha verification before sending.");
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitError(null);
 
+    const accessKey = import.meta.env.WEB3FORMS_ACCESS_KEY;
+    if (!accessKey || accessKey === "your_access_key_here") {
+      setIsSubmitting(false);
+      setSubmitError(
+        "The contact service is currently unavailable. Please try again later.",
+      );
+      return;
+    }
+
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
-      const response = await fetch("/api/contact", {
+      const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -162,10 +182,14 @@ export default function ContactTab() {
         },
         signal: controller.signal,
         body: JSON.stringify({
+          access_key: accessKey,
           name: cleanName,
           email: cleanEmail,
+          replyto: cleanEmail,
           message: cleanMessage,
-          botcheck: formData.botcheck,
+          "h-captcha-response": captchaToken,
+          subject: `Portfolio Message from ${cleanName}`,
+          from_name: "Subham Banerjee Portfolio",
         }),
       });
 
@@ -177,9 +201,13 @@ export default function ContactTab() {
         setCooldownSeconds(getRemainingWaitSeconds());
         setIsSuccess(true);
         setFormData({ name: "", email: "", message: "", botcheck: "" });
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
         // Auto reset success message after 5 seconds
         setTimeout(() => setIsSuccess(false), 5000);
       } else {
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
         setSubmitError(
           data.message || "Failed to deliver the message. Please try again.",
         );
@@ -484,6 +512,21 @@ export default function ContactTab() {
                   }}
                 />
               </div>
+            </div>
+
+            <div className="flex justify-center overflow-x-auto">
+              <HCaptcha
+                ref={captchaRef}
+                sitekey={HCAPTCHA_SITEKEY}
+                reCaptchaCompat={false}
+                theme={darkMode ? "dark" : "light"}
+                onVerify={(token) => {
+                  setCaptchaToken(token);
+                  if (submitError) setSubmitError(null);
+                }}
+                onExpire={() => setCaptchaToken("")}
+                onError={() => setCaptchaToken("")}
+              />
             </div>
 
             {submitError && (

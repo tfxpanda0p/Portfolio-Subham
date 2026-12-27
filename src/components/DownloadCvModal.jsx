@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { X, Download, Phone, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
+
+// Web3Forms official free built-in hCaptcha sitekey
+const HCAPTCHA_SITEKEY = "50b2fe65-b00b-4b9e-ad62-33163e081260";
 
 const RATE_LIMIT_KEY = "portfolio_cv_request_rate_limit_v1";
 const MAX_REQUESTS_PER_WINDOW = 5;
@@ -58,6 +62,8 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
   const [unlockedUrl, setUnlockedUrl] = useState("");
   const [error, setError] = useState(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaRef = useRef(null);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -67,6 +73,7 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
+    setCaptchaToken("");
     setCooldownSeconds(getRemainingWaitSeconds());
 
     const handleKeyDown = (e) => {
@@ -102,6 +109,11 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
       return;
     }
 
+    if (!captchaToken) {
+      setError("Please complete the hCaptcha verification first.");
+      return;
+    }
+
     const waitSec = getRemainingWaitSeconds();
     if (waitSec > 0) {
       setCooldownSeconds(waitSec);
@@ -113,14 +125,21 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
       return;
     }
 
+    const accessKey = import.meta.env.WEB3FORMS_ACCESS_KEY;
+    if (!accessKey || accessKey === "your_access_key_here") {
+      setError("The download service is currently unavailable. Please try again later.");
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
-      const response = await fetch("/api/cv-request", {
+      // 1. Verify phone + rate limit and retrieve the private CV link from the server
+      const serverRes = await fetch("/api/cv-request", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -128,24 +147,50 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
         },
         signal: controller.signal,
         body: JSON.stringify({
-          type: "contact",
           phone: cleanPhone,
           botcheck,
         }),
       });
+      const serverData = await serverRes.json().catch(() => ({}));
+      if (!serverRes.ok || !serverData.success || !serverData.cvUrl) {
+        setError(serverData.message || "Could not verify your request. Please try again.");
+        return;
+      }
 
-      const data = await response.json().catch(() => ({}));
+      // 2. Deliver notification directly from the browser to Web3Forms (avoids Cloudflare 403 on server IPs)
+      const mailRes = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          access_key: accessKey,
+          name: "CV Download Request",
+          phone: cleanPhone,
+          "h-captcha-response": captchaToken,
+          message: `A visitor requested to download your CV. Contact number: ${cleanPhone}`,
+          subject: `CV Download Request (${cleanPhone})`,
+          from_name: "Subham Banerjee Portfolio",
+        }),
+      });
+      const mailData = await mailRes.json().catch(() => ({}));
 
-      if (response.ok && data.success && data.cvUrl) {
+      if (mailRes.ok && mailData.success) {
         const updated = [...readTimestamps(), Date.now()];
         writeTimestamps(updated);
         setCooldownSeconds(getRemainingWaitSeconds());
-        setUnlockedUrl(data.cvUrl);
+        setUnlockedUrl(serverData.cvUrl);
         setIsUnlocked(true);
         setPhone("");
-        window.open(data.cvUrl, "_blank", "noopener,noreferrer");
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
+        window.open(serverData.cvUrl, "_blank", "noopener,noreferrer");
       } else {
-        setError(data.message || "Could not verify your request. Please try again.");
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
+        setError(mailData.message || "Could not send notification. Please try again.");
       }
     } catch (err) {
       if (err.name === "AbortError") {
@@ -291,6 +336,21 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
                     : "#cbd5e1";
                   e.target.style.boxShadow = "";
                 }}
+              />
+            </div>
+
+            <div className="flex justify-center overflow-x-auto">
+              <HCaptcha
+                ref={captchaRef}
+                sitekey={HCAPTCHA_SITEKEY}
+                reCaptchaCompat={false}
+                theme={darkMode ? "dark" : "light"}
+                onVerify={(token) => {
+                  setCaptchaToken(token);
+                  if (error) setError(null);
+                }}
+                onExpire={() => setCaptchaToken("")}
+                onError={() => setCaptchaToken("")}
               />
             </div>
 
