@@ -4,8 +4,8 @@ import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { X, Download, Phone, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
 
-// Web3Forms official free built-in hCaptcha sitekey
-const HCAPTCHA_SITEKEY = "50b2fe65-b00b-4b9e-ad62-33163e081260";
+// Your own hCaptcha sitekey (set SITE_KEY in .env and Vercel Environment Variables)
+const HCAPTCHA_SITEKEY = import.meta.env.SITE_KEY || "";
 
 const RATE_LIMIT_KEY = "portfolio_cv_request_rate_limit_v1";
 const MAX_REQUESTS_PER_WINDOW = 5;
@@ -138,7 +138,7 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
     const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
-      // 1. Verify phone + rate limit and retrieve the private CV link from the server
+      // 1. Verify phone + hCaptcha + rate limit and retrieve the private CV link from the server
       const serverRes = await fetch("/api/cv-request", {
         method: "POST",
         headers: {
@@ -149,10 +149,13 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
         body: JSON.stringify({
           phone: cleanPhone,
           botcheck,
+          captchaToken,
         }),
       });
       const serverData = await serverRes.json().catch(() => ({}));
       if (!serverRes.ok || !serverData.success || !serverData.cvUrl) {
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
         setError(serverData.message || "Could not verify your request. Please try again.");
         return;
       }
@@ -169,7 +172,6 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
           access_key: accessKey,
           name: "CV Download Request",
           phone: cleanPhone,
-          "h-captcha-response": captchaToken,
           message: `A visitor requested to download your CV. Contact number: ${cleanPhone}`,
           subject: `CV Download Request (${cleanPhone})`,
           from_name: "Subham Banerjee Portfolio",
@@ -340,18 +342,24 @@ export default function DownloadCvModal({ isOpen, onClose, onSwitchToEmail }) {
             </div>
 
             <div className="flex justify-center overflow-x-auto">
-              <HCaptcha
-                ref={captchaRef}
-                sitekey={HCAPTCHA_SITEKEY}
-                reCaptchaCompat={false}
-                theme={darkMode ? "dark" : "light"}
-                onVerify={(token) => {
-                  setCaptchaToken(token);
-                  if (error) setError(null);
-                }}
-                onExpire={() => setCaptchaToken("")}
-                onError={() => setCaptchaToken("")}
-              />
+              {HCAPTCHA_SITEKEY ? (
+                <HCaptcha
+                  ref={captchaRef}
+                  sitekey={HCAPTCHA_SITEKEY}
+                  reCaptchaCompat={false}
+                  theme={darkMode ? "dark" : "light"}
+                  onVerify={(token) => {
+                    setCaptchaToken(token);
+                    if (error) setError(null);
+                  }}
+                  onExpire={() => setCaptchaToken("")}
+                  onError={() => setCaptchaToken("")}
+                />
+              ) : (
+                <p className="text-[11px] font-semibold text-amber-500">
+                  Captcha sitekey (SITE_KEY) is not configured.
+                </p>
+              )}
             </div>
 
             {error && (

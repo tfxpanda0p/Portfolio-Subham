@@ -3,8 +3,8 @@ import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { Send, Terminal as TerminalIcon, Mail, Phone, Clock, ShieldCheck } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
 
-// Web3Forms official free built-in hCaptcha sitekey
-const HCAPTCHA_SITEKEY = "50b2fe65-b00b-4b9e-ad62-33163e081260";
+// Your own hCaptcha sitekey (set SITE_KEY in .env and Vercel Environment Variables)
+const HCAPTCHA_SITEKEY = import.meta.env.SITE_KEY || "";
 
 // Client-side rate limiting config (defense-in-depth alongside Web3Forms server checks)
 const RATE_LIMIT_KEY = "portfolio_contact_rate_limit_v1";
@@ -174,6 +174,27 @@ export default function ContactTab() {
     const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
+      // 1. Verify hCaptcha token server-side with your own HCAPTCHA_SECRET
+      const verifyRes = await fetch("/api/verify-captcha", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({ token: captchaToken }),
+      });
+      const verifyData = await verifyRes.json().catch(() => ({}));
+      if (!verifyRes.ok || !verifyData.success) {
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
+        setSubmitError(
+          verifyData.message || "hCaptcha verification failed. Please retry."
+        );
+        return;
+      }
+
+      // 2. Deliver the message directly from the browser to Web3Forms
       const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: {
@@ -187,7 +208,6 @@ export default function ContactTab() {
           email: cleanEmail,
           replyto: cleanEmail,
           message: cleanMessage,
-          "h-captcha-response": captchaToken,
           subject: `Portfolio Message from ${cleanName}`,
           from_name: "Subham Banerjee Portfolio",
         }),
@@ -515,18 +535,24 @@ export default function ContactTab() {
             </div>
 
             <div className="flex justify-center overflow-x-auto">
-              <HCaptcha
-                ref={captchaRef}
-                sitekey={HCAPTCHA_SITEKEY}
-                reCaptchaCompat={false}
-                theme={darkMode ? "dark" : "light"}
-                onVerify={(token) => {
-                  setCaptchaToken(token);
-                  if (submitError) setSubmitError(null);
-                }}
-                onExpire={() => setCaptchaToken("")}
-                onError={() => setCaptchaToken("")}
-              />
+              {HCAPTCHA_SITEKEY ? (
+                <HCaptcha
+                  ref={captchaRef}
+                  sitekey={HCAPTCHA_SITEKEY}
+                  reCaptchaCompat={false}
+                  theme={darkMode ? "dark" : "light"}
+                  onVerify={(token) => {
+                    setCaptchaToken(token);
+                    if (submitError) setSubmitError(null);
+                  }}
+                  onExpire={() => setCaptchaToken("")}
+                  onError={() => setCaptchaToken("")}
+                />
+              ) : (
+                <p className="text-[11px] font-semibold text-amber-500">
+                  Captcha sitekey (SITE_KEY) is not configured.
+                </p>
+              )}
             </div>
 
             {submitError && (

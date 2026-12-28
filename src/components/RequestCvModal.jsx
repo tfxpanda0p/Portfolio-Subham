@@ -4,8 +4,8 @@ import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { X, Mail, Send, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { ThemeContext } from "../context/ThemeContext";
 
-// Web3Forms official free built-in hCaptcha sitekey
-const HCAPTCHA_SITEKEY = "50b2fe65-b00b-4b9e-ad62-33163e081260";
+// Your own hCaptcha sitekey (set SITE_KEY in .env and Vercel Environment Variables)
+const HCAPTCHA_SITEKEY = import.meta.env.SITE_KEY || "";
 
 const RATE_LIMIT_KEY = "portfolio_cv_email_req_limit_v1";
 const MAX_REQUESTS_PER_WINDOW = 5;
@@ -180,6 +180,25 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
       .join("\n");
 
     try {
+      // 1. Verify hCaptcha token server-side with your own HCAPTCHA_SECRET
+      const verifyRes = await fetch("/api/verify-captcha", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({ token: captchaToken }),
+      });
+      const verifyData = await verifyRes.json().catch(() => ({}));
+      if (!verifyRes.ok || !verifyData.success) {
+        setCaptchaToken("");
+        captchaRef.current?.resetCaptcha();
+        setError(verifyData.message || "hCaptcha verification failed. Please retry.");
+        return;
+      }
+
+      // 2. Deliver the request directly from the browser to Web3Forms
       const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: {
@@ -192,7 +211,6 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
           name: "CV Request (Email Verification)",
           email: cleanEmail,
           replyto: cleanEmail,
-          "h-captcha-response": captchaToken,
           message: formattedMessage,
           subject: `CV Request via Email (${cleanEmail})`,
           from_name: "Subham Banerjee Portfolio",
@@ -419,18 +437,24 @@ export default function RequestCvModal({ isOpen, onClose, onSwitchToContact }) {
             </div>
 
             <div className="flex justify-center overflow-x-auto">
-              <HCaptcha
-                ref={captchaRef}
-                sitekey={HCAPTCHA_SITEKEY}
-                reCaptchaCompat={false}
-                theme={darkMode ? "dark" : "light"}
-                onVerify={(token) => {
-                  setCaptchaToken(token);
-                  if (error) setError(null);
-                }}
-                onExpire={() => setCaptchaToken("")}
-                onError={() => setCaptchaToken("")}
-              />
+              {HCAPTCHA_SITEKEY ? (
+                <HCaptcha
+                  ref={captchaRef}
+                  sitekey={HCAPTCHA_SITEKEY}
+                  reCaptchaCompat={false}
+                  theme={darkMode ? "dark" : "light"}
+                  onVerify={(token) => {
+                    setCaptchaToken(token);
+                    if (error) setError(null);
+                  }}
+                  onExpire={() => setCaptchaToken("")}
+                  onError={() => setCaptchaToken("")}
+                />
+              ) : (
+                <p className="text-[11px] font-semibold text-amber-500">
+                  Captcha sitekey (SITE_KEY) is not configured.
+                </p>
+              )}
             </div>
 
             {error && (

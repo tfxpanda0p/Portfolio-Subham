@@ -1,19 +1,13 @@
-// Server-side helper for Download CV: validates the phone number, applies IP rate limiting,
-// and returns CV_DRIVE_URL without exposing it in the client JavaScript bundle.
+import { verifyHCaptchaToken, getClientIp } from "./verify-captcha.js";
+
+// Server-side helper for Download CV: validates the phone number & hCaptcha token,
+// applies IP rate limiting, and returns CV_DRIVE_URL without exposing it in the client bundle.
 // (Email delivery to Web3Forms happens directly from the browser to avoid Cloudflare 403 on datacenter IPs.)
 const rateStore = new Map();
 
 const MAX_PER_WINDOW = 5;
 const WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const COOLDOWN_MS = 60 * 1000; // 60 seconds
-
-const getClientIp = (req) => {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.length > 0) {
-    return forwarded.split(",")[0].trim();
-  }
-  return req.socket?.remoteAddress || "unknown";
-};
 
 const normalizePhone = (value) =>
   typeof value === "string" ? value.replace(/[\s\-().]/g, "").trim() : "";
@@ -79,7 +73,16 @@ export default async function handler(req, res) {
     });
   }
 
-  const limit = checkRateLimit(getClientIp(req));
+  const clientIp = getClientIp(req);
+  const captchaCheck = await verifyHCaptchaToken(body.captchaToken, clientIp);
+  if (!captchaCheck.ok) {
+    return res.status(captchaCheck.status).json({
+      success: false,
+      message: captchaCheck.message,
+    });
+  }
+
+  const limit = checkRateLimit(clientIp || "unknown");
   if (!limit.allowed) {
     res.setHeader("Retry-After", String(limit.retryAfterSec));
     return res.status(429).json({
